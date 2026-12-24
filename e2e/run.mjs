@@ -105,6 +105,34 @@ const paneTests = {
     await js(`const id = document.querySelector(".row[aria-selected=true]").dataset.id; window.__c = null; window.__TAURI_INTERNALS__.invoke("create_note", {category: null, parent: id}).then((n) => window.__TAURI_INTERNALS__.invoke("open_note", {id: n.id})).then(() => (window.__c = "açıldı"), (e) => (window.__c = e))`);
     assert.match(await until("yanıt", `return window.__c`), /açılamaz/);
   },
+  async "paneldeki sayfa kilitlenince içeriği hemen kapanır"() {
+    const main = await s("GET", "/window");
+    const pane = (await s("GET", "/window/handles")).find((w) => w !== main);
+    await s("POST", "/window", { handle: pane });
+    await until("panel içeriği", `return document.querySelector(".prose").textContent.includes("cokgizli")`);
+    await s("POST", "/window", { handle: main });
+    const lock = async (item) => {
+      await js(`document.querySelector(".row[aria-selected=true]").dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true, clientX: 300, clientY: 200}))`);
+      await click(".menu button", item);
+    };
+    await lock("Parolayla kilitle");
+    for (const i of [0, 1]) {
+      await until("parola alanı", `const f = document.querySelectorAll(".ask input[type=password]")[arguments[0]]; f?.focus(); return f`, i);
+      await type("uzunparola");
+    }
+    await click(".ask button", "Devam et");
+    await until("kodlar", `return document.querySelector(".codes")`);
+    await click(".keep input");
+    await click(".ask button", "Bitti");
+    await s("POST", "/window", { handle: pane });
+    await until("panel kilitli", `return document.querySelector(".lock-form") && !document.documentElement.outerHTML.includes("cokgizli")`);
+    await s("POST", "/window", { handle: main });
+    await lock("Kilidi kaldır");
+    await until("parola", `const f = document.querySelector(".ask input[type=password]"); f?.focus(); return f`);
+    await type("uzunparola");
+    await click(".ask button", "Devam et");
+    await until("kilit kalktı", `return !document.querySelector(".ask") && !document.querySelector(".row[aria-selected=true]").innerText.includes("Kilitli") && document.querySelector(".toast")?.innerText.includes("Kilit kaldırıldı")`);
+  },
   async "gizlilik kalkınca içerik kaybolmadan geri gelir"() {
     await js(`document.querySelector(".row[aria-selected=true]").dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true, clientX: 300, clientY: 200}))`);
     await click(".menu button", "Yayında göster");
@@ -382,6 +410,11 @@ const appTests = {
     await shot("15-kodlar");
     await click(".keep input");
     await click(".ask button", "Bitti");
+    // Kilitlenen sayfa hemen kapanır ve parola sorar.
+    await until("hemen kapandı", `return document.activeElement.closest(".lock-form") && document.querySelector(".scroller").hidden`);
+    assert.ok(!(await js(`return document.documentElement.outerHTML`)).includes("hunter2"));
+    await type("uzunparola");
+    await keys(ENTER);
     await until("kilitli satır", `return document.querySelector(".row[aria-selected=true] .row-text").textContent !== "" && document.querySelector('.page-actions [aria-label^="Şimdi kilitle"]')`);
     assert.equal(await js(`return document.querySelector(".note-img").naturalWidth`), 320);
     await js(`document.querySelector(".prose").focus()`);

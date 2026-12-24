@@ -127,8 +127,8 @@ export function settingsPanel(host: Host): HTMLElement {
         toggle(t("Başka pencereye geçince ört"), t("Notların üstü kapanır, pencereye tıklayınca açılır."), "curtain")),
       section(t("Kilit ve güvenlik"),
         vault !== null && (vault.exists
-          ? vaultButton(t("Kilit parolası"), t("Sayfa menüsünden kilitlediğin sayfalar bu parolayla şifrelenir."), t("Parolayı değiştir"), host.vault.change)
-          : vaultButton(t("Kilit parolası"), t("Sayfa menüsünden kilitlediğin sayfalar bu parolayla şifrelenir."), t("Parola oluştur"), host.vault.create)),
+          ? vaultButton(t("Kilit parolası"), t("Bütün kilitli sayfalar bu tek parolayla açılır. Bir sayfayı kilitlemek için menüsünden “Parolayla kilitle”yi seç."), t("Parolayı değiştir"), host.vault.change)
+          : vaultButton(t("Kilit parolası"), t("Bütün kilitli sayfalar bu tek parolayla açılır. Bir sayfayı kilitlemek için menüsünden “Parolayla kilitle”yi seç."), t("Parola oluştur"), host.vault.create)),
         !!vault?.exists && vaultButton(t("Kurtarma kodları"), t("Kullanılmamış kod: {0}. Yenileyince eskileri çalışmaz.", vault.codesLeft), t("Kodları yenile"), host.vault.renewCodes),
         choice(t("Kilitli sayfaları kendiliğinden kapat"), t("Uygulamayı bu süre kullanmazsan parola yeniden sorulur."), "lockAfter",
           [[1, t("1 dakika")], [5, t("5 dakika")], [15, t("15 dakika")], [0, t("Uygulama kapanınca")]]),

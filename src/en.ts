@@ -105,7 +105,10 @@ export const EN = {
   // Kilit
   "Kilit ve güvenlik": "Locks and security",
   "Kilit parolası": "Lock password",
-  "Sayfa menüsünden kilitlediğin sayfalar bu parolayla şifrelenir.": "Pages you lock from the page menu are encrypted with this password.",
+  "Bütün kilitli sayfalar bu tek parolayla açılır. Bir sayfayı kilitlemek için menüsünden “Parolayla kilitle”yi seç.":
+    "This one password opens every locked page. To lock a page, choose “Lock with password” in its menu.",
+  "Kilit parolanı gir": "Enter your lock password",
+  "Bütün kilitli sayfalar aynı parolayı kullanır.": "All locked pages use the same password.",
   "Parola oluştur": "Create password",
   "Parolayı değiştir": "Change password",
   "Kurtarma kodları": "Recovery codes",

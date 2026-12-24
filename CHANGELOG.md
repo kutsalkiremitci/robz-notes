@@ -9,12 +9,14 @@ sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkl
 <!-- tr -->
 - **Gizlenen sayfa düzeltmesi.** 1.0.0'da pencere gizlemesi kapalıyken “Yayında gizle” dediğin sayfanın içeriği yayında görünüyordu. Gizlediğin sayfa artık her durumda gizli kalır.
 - **Sadeleşen ayar.** Kapak yalnızca bütün pencereyi gizler. “Ne gizlensin?” seçeneği kalktı.
+- **Kilit hemen devreye girer.** “Parolayla kilitle” dediğin sayfa artık hemen kapanır ve parola sorar.
 
 <!-- en -->
 <details><summary>English</summary>
 
 - **Hidden page fix.** In 1.0.0, a page you chose to hide still showed on stream while window hiding was off. A hidden page now stays hidden in every case.
 - **Simpler setting.** The shutter only hides the whole window. The “What to hide” option is gone.
+- **Locks take effect at once.** A page you lock with a password now closes right away and asks for it.
 
 </details>
 <!-- end -->

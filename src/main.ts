@@ -385,6 +385,8 @@ async function toggleLock(n: Summary) {
     if (paneActive) await flushPane();
     if (!(await vault.ensure())) return;
     await api.patch(n.id, { field: "locked", value: !n.locked });
+    // "Kilitle" denince sayfa hemen kapanır. Kasa ortak olduğu için açık duran diğer kilitli sayfalar da kapanır.
+    if (!n.locked) await api.vaultLock();
     await reload();
     tellOther();
     if (current && rootOf(note()!).id === n.id && !paneActive) await openNote(current);
@@ -396,7 +398,9 @@ async function toggleLock(n: Summary) {
 }
 
 /** Kasa açılınca ya da kapanınca açık olan kilitli sayfayı yeniden yükler. */
-function vaultChanged() {
+async function vaultChanged() {
+  // Diğer pencerede yeni kilitlenen sayfa burada henüz kilitsiz görünüyor olabilir.
+  await reload().catch(fail);
   if (current && !paneActive && note()?.locked) void openNote(current, sealed ? "body" : null);
 }
 
