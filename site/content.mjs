@@ -26,7 +26,7 @@ export default {
       title: "Şifreyi ört, görmeden kopyala",
       text: "Bir metni seçip üstünü ört. Ekranda okunmaz, tıklayınca kopyalanır. Omzunun üstünden bakan biri de göremez.",
       more: "Kopyaladığın şifre Windows'un pano geçmişine düşmez.",
-      page: "Valorant hesapları", user: "Kullanıcı adı", pass: "Şifre", hint: "Örtüye tıkla", copied: "Kopyalandı",
+      page: "Valorant hesapları", user: "Kullanıcı adı", name: "robz.ornek", pass: "Şifre", hint: "Örtüye tıkla", copied: "Kopyalandı",
       value: "ornek-sifre-1", copyLabel: "Örtülü şifreyi kopyala",
     },
     call: {
@@ -75,7 +75,7 @@ export default {
     faq: [
       ["Discord'da da çalışıyor mu, yalnızca OBS'te mi?", "Gizleme tek bir programa göre değil, Windows'un ekran yakalama düzeyinde yapılır. Bu yüzden Discord, OBS ve ekran alıntısı aynı şekilde etkilenir. Yayına çıkmadan önce bir kez dene."],
       ["Dosya seçme penceresi de gizleniyor mu?", "Hayır. Resim eklerken açılan pencere işletim sistemine aittir ve yayında görünür."],
-      ["Uygulamanın dili ne?", "Arayüz şimdilik yalnızca Türkçe."],
+      ["Uygulamanın dili ne?", "Türkçe ve İngilizce. Sistemin Türkçeyse Türkçe, değilse İngilizce açılır; sol alttaki bayraktan değiştirebilirsin."],
       ["Ücretli mi?", "Hayır. Ücretsiz ve MIT lisanslı açık kaynak."],
     ],
     faqTitle: "Sorular",
@@ -91,14 +91,14 @@ export default {
     h1: "You see it, your stream doesn't.",
     lead: "Robz Notes is a notepad you can open while sharing your screen on Discord or streaming with OBS. Your password is in front of you, your viewers only see the game.",
     download: "Download for Windows", source: "Source code",
-    facts: "Free and MIT licensed. No account. The interface is in Turkish for now.",
+    facts: "Free and MIT licensed. No account.",
     scene: {
       you: "Your screen", them: "What the stream shows", slider: "Line between your screen and what the stream shows",
       note: "Illustrated game scene, real app window. Drag the line.",
-      group: "What should be hidden?", pane: "Bu sayfa yayında gizli",
+      group: "What should be hidden?", pane: "This page is hidden on stream",
       modes: [
-        ["app", "The whole app", "The window isn't in the stream at all, whichever page you open."],
-        ["page", "Only pages I choose", "The window stays in the stream. A hidden page keeps its title in the list, but only you see what's in it."],
+        ["app", "Whole app", "The window isn't in the stream at all, whichever page you open."],
+        ["page", "Pages I choose", "The window stays in the stream. A hidden page keeps its title in the list, but only you see what's in it."],
         ["off", "Hiding off", "For when you want to show your notes. Everyone sees everything."],
       ],
       windowAlt: "The Robz Notes window: categories on the left, the page list in the middle, a page of game accounts with covered passwords on the right",
@@ -107,7 +107,7 @@ export default {
       title: "Cover a password, copy it unseen",
       text: "Select some text and cover it. It can't be read on screen, and one click copies it. Someone looking over your shoulder can't read it either.",
       more: "A copied password stays out of the Windows clipboard history.",
-      page: "Valorant accounts", user: "Username", pass: "Password", hint: "Click the cover", copied: "Copied",
+      page: "Valorant accounts", user: "Username", name: "robz.sample", pass: "Password", hint: "Click the cover", copied: "Copied",
       value: "sample-password-1", copyLabel: "Copy the covered password",
     },
     call: {
@@ -156,7 +156,7 @@ export default {
     faq: [
       ["Does it work with Discord, or only OBS?", "Hiding happens in Windows screen capture, not in one program. Discord, OBS and the snipping tool are affected the same way. Try it once before you go live."],
       ["Is the file picker hidden too?", "No. The window that opens when you add an image belongs to the operating system and is visible in the stream."],
-      ["What language is the app in?", "The interface is Turkish only for now."],
+      ["What language is the app in?", "English and Turkish. It opens in Turkish on a Turkish system and in English everywhere else; change it with the flag at the bottom left."],
       ["Does it cost anything?", "No. It's free, open source and MIT licensed."],
     ],
     faqTitle: "Questions",

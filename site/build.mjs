@@ -49,14 +49,14 @@ cpSync(join(here, "assets"), join(out, "assets"), { recursive: true });
 cpSync(join(root, "assets", "logo.svg"), join(out, "assets", "logo.svg"));
 cpSync(join(root, "assets", "logo-small.svg"), join(out, "assets", "favicon.svg"));
 cpSync(join(root, "assets", "logo-256.png"), join(out, "assets", "apple-touch-icon.png"));
-for (const f of ["01-gizli-sayfa", "02-yayin-plani", "05-acik-tema", "06-kucuk-pencere", "07-secili-sayfa", "08-gizleme-kapali"]) cpSync(join(root, "docs", "screenshots", `${f}.png`), join(out, "assets", "img", `${f}.png`));
+for (const f of ["01-gizli-sayfa", "02-yayin-plani", "05-acik-tema", "06-kucuk-pencere", "07-secili-sayfa", "08-gizleme-kapali"]) for (const [l] of LANGS) cpSync(join(root, "docs", "screenshots", l, `${f}.png`), join(out, "assets", "img", l, `${f}.png`));
 for (const [l] of LANGS) cpSync(join(root, "docs", `og-${l}.png`), join(out, "assets", "img", `og-${l}.png`));
 
 function page(t, dir) {
   const b = dir ? "../" : "";
   const [other] = LANGS.find(([l]) => l !== t.lang);
   const otherHref = dir ? "../" : "en/";
-  const app = (cls) => `<div class="win ${cls}"><picture><source media="(max-width: 700px)" srcset="${b}assets/img/06-kucuk-pencere.png"><img src="${b}assets/img/01-gizli-sayfa.png" width="2240" height="1480" alt=""></picture><img class="alt alt-page" src="${b}assets/img/07-secili-sayfa.png" width="2240" height="1480" alt="" loading="lazy"><img class="alt alt-off" src="${b}assets/img/08-gizleme-kapali.png" width="2240" height="1480" alt="" loading="lazy">${cls === "win-them" ? `<div class="pane" lang="tr"><p>${esc(t.scene.pane)}</p></div>` : `<img class="alt alt-sheet" src="${b}assets/img/01-gizli-sayfa.png" width="2240" height="1480" alt="" loading="lazy">`}</div>`;
+  const app = (cls) => `<div class="win ${cls}"><picture><source media="(max-width: 700px)" srcset="${b}assets/img/${t.lang}/06-kucuk-pencere.png"><img src="${b}assets/img/${t.lang}/01-gizli-sayfa.png" width="2240" height="1480" alt=""></picture><img class="alt alt-page" src="${b}assets/img/${t.lang}/07-secili-sayfa.png" width="2240" height="1480" alt="" loading="lazy"><img class="alt alt-off" src="${b}assets/img/${t.lang}/08-gizleme-kapali.png" width="2240" height="1480" alt="" loading="lazy">${cls === "win-them" ? `<div class="pane"><p>${esc(t.scene.pane)}</p></div>` : `<img class="alt alt-sheet" src="${b}assets/img/${t.lang}/01-gizli-sayfa.png" width="2240" height="1480" alt="" loading="lazy">`}</div>`;
   const button = `<a class="btn" href="${href(FILES[0][2])}" data-file="${FILES[0][2]}">${esc(t.download)}</a>`;
   return `<!doctype html>
 <html lang="${t.lang}">
@@ -124,7 +124,7 @@ ${LANGS.map(([l, d]) => `<link rel="alternate" hreflang="${l}" href="${SITE}${d}
     <div><h2>${esc(t.secret.title)}</h2><p>${esc(t.secret.text)}</p><p>${esc(t.secret.more)}</p></div>
     <div class="paper">
       <p class="paper-title">${esc(t.secret.page)}</p>
-      <dl><dt>${esc(t.secret.user)}</dt><dd>robz.ornek</dd>
+      <dl><dt>${esc(t.secret.user)}</dt><dd>${esc(t.secret.name)}</dd>
       <dt>${esc(t.secret.pass)}</dt><dd><button type="button" class="cover" data-copy="${esc(t.secret.value)}" data-done="${esc(t.secret.copied)}" aria-label="${esc(t.secret.copyLabel)}"></button><span class="hint" role="status">${esc(t.secret.hint)}</span></dd></dl>
     </div>
   </section>
@@ -138,7 +138,7 @@ ${LANGS.map(([l, d]) => `<link rel="alternate" hreflang="${l}" href="${SITE}${d}
     <div class="wrap">
       <div class="desk-head"><h2>${esc(t.editor.title)}</h2>
         <fieldset class="seg"><legend class="sr">${esc(t.editor.theme)}</legend><label><input type="radio" name="theme" value="dark" checked><span>${esc(t.editor.dark)}</span></label><label><input type="radio" name="theme" value="light"><span>${esc(t.editor.light)}</span></label></fieldset></div>
-      <div class="shots"><img class="s-dark" src="${b}assets/img/02-yayin-plani.png" width="2240" height="1480" loading="lazy" alt="${esc(t.editor.alt)}"><img class="s-light" src="${b}assets/img/05-acik-tema.png" width="2240" height="1480" loading="lazy" alt="${esc(t.editor.altLight)}"></div>
+      <div class="shots"><img class="s-dark" src="${b}assets/img/${t.lang}/02-yayin-plani.png" width="2240" height="1480" loading="lazy" alt="${esc(t.editor.alt)}"><img class="s-light" src="${b}assets/img/${t.lang}/05-acik-tema.png" width="2240" height="1480" loading="lazy" alt="${esc(t.editor.altLight)}"></div>
       <dl class="list">${t.editor.items.map(([a, c]) => `<div><dt>${esc(a)}</dt><dd>${esc(c)}</dd></div>`).join("")}</dl>
     </div>
   </section>

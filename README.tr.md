@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Windows 10, 11">
   <img src="https://img.shields.io/badge/Linux-deb%20%7C%20rpm%20%7C%20AppImage-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Linux: deb, rpm, AppImage">
   <img src="https://img.shields.io/badge/macOS-dmg-3a3a3a?style=flat-square&amp;labelColor=000000" alt="macOS: dmg">
-  <img src="https://img.shields.io/badge/aray%C3%BCz-T%C3%BCrk%C3%A7e-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Arayüz: Türkçe">
+  <img src="https://img.shields.io/badge/aray%C3%BCz-T%C3%BCrk%C3%A7e%20%7C%20English-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Arayüz: Türkçe ve İngilizce">
 </p>
 
 <p align="center">
@@ -141,7 +141,7 @@ sağlar. Uygulama gizlemenin gerçekten uygulandığını Windows'a sorar ve kap
 ## Kullanım
 
 <p align="center">
-  <img src="docs/screenshots/02-yayin-plani.png" alt="Robz Notes ana penceresi: solda kapak ve kategoriler, ortada sayfa listesi, sağda editör" width="92%">
+  <img src="docs/screenshots/tr/02-yayin-plani.png" alt="Robz Notes ana penceresi: solda kapak ve kategoriler, ortada sayfa listesi, sağda editör" width="92%">
 </p>
 
 ### Yayında gizleme
@@ -153,7 +153,7 @@ Sol üstteki kapağa tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>'
   sayfanın listedeki başlığını ve sağda **"Bu sayfa yayında gizli"** yazısını görür.
 
 <p align="center">
-  <img src="docs/screenshots/04-ayarlar.png" alt="Ayarlar: yayında gizleme, pencere kısayolu, tema ve yazı boyutu" width="92%">
+  <img src="docs/screenshots/tr/04-ayarlar.png" alt="Ayarlar: yayında gizleme, pencere kısayolu, tema ve yazı boyutu" width="92%">
 </p>
 
 ### Kısayollar
@@ -169,6 +169,10 @@ Sol üstteki kapağa tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>'
 | <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> | Önceki veya sonraki sayfa |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Ara |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Web veya sayfa bağlantısı ekle |
+
+### Dil
+
+Uygulama Türkçe sistemde Türkçe, diğerlerinde İngilizce açılır. Sol alttaki bayraktan değiştirebilirsin.
 
 ## Sık sorulanlar
 
