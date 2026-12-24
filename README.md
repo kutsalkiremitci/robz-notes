@@ -202,7 +202,11 @@ Some games take over the whole display. Switch the game to **borderless window**
 
 ## Security and privacy
 
-- **It does not connect to the internet.** There is no account, update check or telemetry. Links open in your default browser.
+- **Your notes never go online.** There is no account or telemetry. The app only connects to look for a new version: at
+  launch and once a day while open, it reads [`latest.json`](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/latest.json) on GitHub. It sends none of your notes or
+  details; as with any web request, GitHub sees your IP address. Turn it off under **Settings › Updates**.
+- **Updates are signed.** The app asks before installing and verifies the file's signature. On Linux only the AppImage
+  updates itself; for .deb and .rpm it opens the download page.
 - **A hidden page's contents never enter the window on stream.** They open in a separate panel that sits on top of the main
   window and is excluded from capture. The Rust side does not show the panel until it has confirmed that hiding is applied.
 - **No extra windows that leak.** The browser's right-click menu and tooltips can open as separate windows that show up on

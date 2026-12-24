@@ -202,8 +202,12 @@ Bazı oyunlar ekranı tek başına kullanır. Oyunu **kenarlıksız pencere** ki
 
 ## Güvenlik ve gizlilik
 
-- **İnternete bağlanmaz.** Uygulamada hesap, güncelleme denetimi ya da istatistik yoktur. Bağlantılar varsayılan
-  tarayıcında açılır.
+- **Notların internete gitmez.** Hesap ya da istatistik yoktur. Uygulama yalnızca yeni sürüm için bağlanır: açılışta ve
+  açık kaldıkça günde bir kez GitHub'daki [`latest.json`](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/latest.json) dosyasına bakar.
+  Notların ya da sana ait bir bilgi gönderilmez; her web isteğinde olduğu gibi GitHub IP adresini görür.
+  **Ayarlar › Güncellemeler**'den kapatabilirsin.
+- **Güncellemeler imzalıdır.** Kurmadan önce sorar ve dosyanın imzasını doğrular. Linux'ta yalnızca AppImage kendini
+  günceller; .deb ve .rpm için indirme sayfası açılır.
 - **Gizli sayfanın içeriği yayındaki pencereye hiç girmez.** İçerik, ana pencerenin üstüne oturan ayrı ve yakalamadan
   çıkarılmış bir panelde açılır. Rust tarafı gizlemeyi doğrulamadan paneli ekrana getirmez.
 - **Sızdıran ek pencere yok.** Tarayıcının sağ tık menüsü ve ipuçları ayrı pencerede açılıp yayında görünebildiği için
