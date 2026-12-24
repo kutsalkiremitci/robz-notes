@@ -145,6 +145,9 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
 .list h3 { padding: 12px 11px 4px; font-size: 13px; color: var(--soft); }
 .list-empty { padding: 12px 11px; color: var(--soft); }
+.nav-item.drop { background: var(--desk-pick); box-shadow: inset 0 0 0 2px var(--blue); }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 50; max-width: 220px; padding: 6px 11px; border-radius: 9px; background: var(--desk-pick); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0006; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
 .row { position: relative; padding: 8px 11px 9px; border-radius: 9px; overflow: hidden; contain: content; }
 .row:hover { background: var(--desk-raise); }
 .row[aria-selected="true"] { background: var(--desk-pick); }

@@ -586,7 +586,7 @@ function renderNav() {
     const on = !hits && view.kind === v.kind && (v.kind !== "category" || (view.kind === "category" && view.id === v.id));
     return h(
       "button",
-      { type: "button", class: "nav-item", "aria-current": on ? "true" : null, onclick: () => go(v),
+      { type: "button", class: "nav-item", "aria-current": on ? "true" : null, "data-drop": v.kind === "category" ? v.id : v.kind, onclick: () => go(v),
         oncontextmenu: (e: MouseEvent) => {
           e.preventDefault();
           const c = v.kind === "category" && categories.find((c) => c.id === v.id);
@@ -608,6 +608,106 @@ function renderNav() {
   );
   if (!categories.length) nav.append(h("p", { class: "nav-empty" }, t("Oyun, iş, alışveriş gibi konular ekle.")));
 }
+
+// ---- Sayfayı sol sütuna sürükleme ----
+
+/** Bırakılan yerin ne yapacağı; değişecek bir şey yoksa `null`. */
+function dropAction(n: Summary, target: string): (() => Promise<void>) | null {
+  // Kategori ve yıldız ana sayfaya aittir.
+  const root = rootOf(n);
+  const cat = categories.find((c) => c.id === target);
+  if (cat) {
+    const old = root.category;
+    return old === cat.id ? null : async () => {
+      await patch(root.id, { field: "category", value: cat.id });
+      toast(t("“{0}” kategorisine taşındı", cat.name), { label: t("Geri al"), run: () => void patch(root.id, { field: "category", value: old }) });
+    };
+  }
+  if (target === "starred" && !root.starred) {
+    return async () => {
+      await patch(root.id, { field: "starred", value: true });
+      toast(t("Yıldızlandı"), { label: t("Geri al"), run: () => void patch(root.id, { field: "starred", value: false }) });
+    };
+  }
+  if (target === "hidden" && !n.hidden) return () => togglePageHidden(n);
+  if (target === "trash") return () => trash(n);
+  return null;
+}
+
+/**
+ * Tarayıcının kendi sürüklemesi kullanılmaz: onun önizlemesi, gizlenen pencerenin dışında ayrı bir
+ * pencere olarak çizilir ve yayında görünür. Buradaki etiket pencerenin içindedir, yalnızca listede
+ * zaten yazan başlığı taşır.
+ */
+list.addEventListener("pointerdown", (down) => {
+  const id = (down.target as Element).closest<HTMLElement>(".row")?.dataset.id;
+  const n = id && notes.get(id);
+  if (!n || down.button !== 0 || down.pointerType === "touch" || n.trashed !== null) return;
+  const stop = new AbortController();
+  const on = { signal: stop.signal };
+  const ghost = h("div", { class: "drag-ghost", "aria-hidden": "true" }, heading(n));
+  let dragging = false;
+  let [x, y] = [down.clientX, down.clientY];
+
+  const target = () => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]");
+    const run = el ? dropAction(n, el.dataset.drop!) : null;
+    return el && run ? { el, run } : null;
+  };
+  const mark = () => {
+    const el = target()?.el;
+    for (const old of nav.querySelectorAll(".drop")) if (old !== el) old.classList.remove("drop");
+    el?.classList.add("drop");
+  };
+  const frame = () => {
+    if (!dragging) return;
+    // Kategoriler sığmıyorsa kenara yaklaşınca sütun kayar.
+    const r = nav.getBoundingClientRect();
+    if (x > r.left && x < r.right) nav.scrollTop += y < r.top + 28 ? -6 : y > r.bottom - 28 ? 6 : 0;
+    mark();
+    requestAnimationFrame(frame);
+  };
+  const end = () => {
+    stop.abort();
+    dragging = false;
+    ghost.remove();
+    nav.querySelector(".drop")?.classList.remove("drop");
+    document.body.classList.remove("dragging");
+  };
+
+  addEventListener("pointermove", (e) => {
+    [x, y] = [e.clientX, e.clientY];
+    if (!dragging) {
+      if (Math.hypot(x - down.clientX, y - down.clientY) < 6) return;
+      dragging = true;
+      list.setPointerCapture(down.pointerId);
+      document.body.append(ghost);
+      document.body.classList.add("dragging");
+      requestAnimationFrame(frame);
+    }
+    ghost.style.transform = `translate(${x + 12}px, ${y + 10}px)`;
+  }, on);
+  addEventListener("pointerup", (e) => {
+    [x, y] = [e.clientX, e.clientY];
+    const run = dragging ? target()?.run : null;
+    if (dragging) {
+      // Bırakınca gelen tıklama sayfayı açmasın.
+      const eat = (c: Event) => c.stopPropagation();
+      addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", eat, { capture: true }));
+    }
+    end();
+    if (run) void run();
+  }, on);
+  addEventListener("pointercancel", end, on);
+  addEventListener("blur", end, on);
+  addEventListener("keydown", (e) => {
+    if (!dragging || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    end();
+  }, { ...on, capture: true });
+});
 
 function go(v: View) {
   view = v;

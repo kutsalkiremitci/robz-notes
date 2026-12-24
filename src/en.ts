@@ -128,6 +128,8 @@ export const EN = {
     "All your notes are encrypted on disk. On this system the key sits in the same folder, readable only by your account, so lock important pages as well.",
   "Bilgisayarında senin hesabınla çalışan bir virüs açık notlarını yine de görebilir. Kilitli sayfaları kilit kapalıyken okuyamaz, ama kilidi açtığında ekranı ve yazdığın parolayı görebilir.":
     "A virus running in your account can still see your unlocked notes. It can't read locked pages while they are locked, but once you unlock them it could see your screen and the password you type.",
+  "“{0}” kategorisine taşındı": "Moved to “{0}”",
+  "Yıldızlandı": "Starred",
   "Parolayla kilitle": "Lock with password",
   "Kilidi kaldır": "Remove lock",
   "Şimdi kilitle": "Lock now",
