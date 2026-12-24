@@ -258,6 +258,40 @@ const appTests = {
     assert.ok(!(await rows()).join().includes("Kullanici"));
     assert.match(await js(`return document.querySelector(".prose").textContent`), /Kullanici/);
   },
+  async "sayfa sola sürüklenip bırakılır"() {
+    const drag = async (row, target, drop = true) => {
+      const [a, b] = await js(`return [[".row", arguments[0]], [".nav-item", arguments[1]]].map(([css, text]) => { const r = [...document.querySelectorAll(css)].find((e) => e.textContent.trim().startsWith(text)).getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; })`, row, target);
+      const move = ([x, y], duration = 0) => ({ type: "pointerMove", x, y, duration });
+      const pointer = (...actions) => s("POST", "/actions", { actions: [{ type: "pointer", id: "m", parameters: { pointerType: "mouse" }, actions }] });
+      await pointer(move(a), { type: "pointerDown", button: 0 }, move([a[0] - 20, a[1]]), move(b, 100));
+      await until("hedef işaretli", `return document.querySelector(".drag-ghost") && document.querySelector(".nav-item.drop")?.textContent.startsWith(arguments[0])`, target);
+      if (!drop) await keys(ESC);
+      else await shot(`18-surukleme-${target}`);
+      await pointer({ type: "pointerUp", button: 0 });
+      assert.ok(await js(`return !document.querySelector(".drag-ghost, .drop, .dragging")`));
+    };
+    const count = (name) => js(`return [...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith(arguments[0])).querySelector(".count")?.textContent ?? "0"`, name);
+    const open = await js(`return document.querySelector(".title").value`);
+    const [cat, star] = [await count("Oyun"), await count("Yıldızlılar")];
+    await drag("Buradan başla", "Oyun", false);
+    assert.equal(await count("Oyun"), cat);
+    await drag("Buradan başla", "Oyun");
+    await until("kategori değişti", `return document.querySelector(".toast")?.innerText.includes("“Oyun” kategorisine taşındı")`);
+    assert.equal(await count("Oyun"), String(+cat + 1));
+    assert.equal(await js(`return document.querySelector(".title").value`), open);
+    await click(".toast button", "Geri al");
+    await drag("Buradan başla", "Yıldızlılar");
+    await until("yıldızlandı", `return document.querySelector(".toast")?.innerText.includes("Yıldızlandı")`);
+    assert.deepEqual([await count("Oyun"), await count("Yıldızlılar")], [cat, String(+star + 1)]);
+    await click(".toast button", "Geri al");
+    await drag("Buradan başla", "Çöp");
+    await until("çöpe gitti", `return ![...document.querySelectorAll(".row")].some((r) => r.innerText.includes("Buradan başla"))`);
+    await click(".toast button", "Geri al");
+    await until("geri geldi", `return [...document.querySelectorAll(".row")].some((r) => r.innerText.includes("Buradan başla")) && document.querySelector(".title").value === "Buradan başla"`);
+    await click(".row", open);
+    await until("önceki sayfa", `return document.querySelector(".title").value === arguments[0]`, open);
+    assert.equal(await count("Yıldızlılar"), star);
+  },
   async "RGB ile özel kategori rengi"() {
     await click(".nav-head button", "Yeni kategori");
     await until("form", `return document.activeElement.closest(".form")`);

@@ -37,3 +37,9 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python .github/shield-check.py src-tauri/target/release/bundle/nsis/*-setup.exe
+      # Denenen kurulumun aynısı, elle denemek için.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
