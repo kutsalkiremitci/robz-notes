@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Pencerelerin izinleri",
+  "windows": ["main", "pane"],
+  "permissions": ["core:default", "core:window:allow-destroy"]
+}
