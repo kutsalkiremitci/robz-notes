@@ -7,21 +7,8 @@ sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkl
 
 <!-- date 2026-12-24 -->
 <!-- tr -->
-- **Sürükleyip bırakma.** Bir sayfayı listeden tutup kategoriye, Yıldızlılar'a, Gizli sayfalar'a veya Çöp'e bırakabilirsin. Vazgeçersen Esc'e bas.
-
-<!-- en -->
-<details><summary>English</summary>
-
-- **Drag and drop.** Drag a page from the list onto a category, Starred, Hidden pages or Trash. Press Esc to cancel.
-
-</details>
-<!-- end -->
-
-## 1.0.1
-
-<!-- date 2026-12-24 -->
-<!-- tr -->
 - **Gizlenen sayfa düzeltmesi.** 1.0.0'da pencere gizlemesi kapalıyken “Yayında gizle” dediğin sayfanın içeriği yayında görünüyordu. Gizlediğin sayfa artık her durumda gizli kalır.
+- **Sürükleyip bırakma.** Bir sayfayı listeden tutup kategoriye, Yıldızlılar'a, Gizli sayfalar'a veya Çöp'e bırakabilirsin. Vazgeçersen Esc'e bas.
 - **Sadeleşen ayar.** Kapak yalnızca bütün pencereyi gizler. “Ne gizlensin?” seçeneği kalktı.
 - **Kilit hemen devreye girer.** “Parolayla kilitle” dediğin sayfa artık hemen kapanır ve parola sorar.
 
@@ -29,6 +16,7 @@ sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkl
 <details><summary>English</summary>
 
 - **Hidden page fix.** In 1.0.0, a page you chose to hide still showed on stream while window hiding was off. A hidden page now stays hidden in every case.
+- **Drag and drop.** Drag a page from the list onto a category, Starred, Hidden pages or Trash. Press Esc to cancel.
 - **Simpler setting.** The shutter only hides the whole window. The “What to hide” option is gone.
 - **Locks take effect at once.** A page you lock with a password now closes right away and asks for it.
 
