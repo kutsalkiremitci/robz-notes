@@ -315,6 +315,9 @@ impl Store {
              PRAGMA synchronous = NORMAL;
              PRAGMA foreign_keys = ON;
              PRAGMA secure_delete = ON;
+             -- Çözülen sayfalar bellekte tutulur (en çok 128 MB, not kadar yer kaplar); arama her tuşta
+             -- bütün dosyanın şifresini yeniden çözmez.
+             PRAGMA cache_size = -131072;
              CREATE TABLE IF NOT EXISTS categories (
                id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT, created INTEGER NOT NULL
              );
