@@ -1444,7 +1444,8 @@ async function startMain() {
   if (first) await openNote(first);
   else await closeNote();
   await api.ready();
-  if (first && !paneActive && !sealed) sheet.focusAt("end");
+  // Kullanıcı bu arada bir şeye tıkladıysa ya da sayfa açtıysa imleç elinden alınmaz.
+  if (first && current === first && !paneActive && !sealed && document.activeElement === document.body) sheet.focusAt("end");
   await listen("vault-idle", () => void lockNow());
 
   if (sessionStorage.getItem("settings")) {
