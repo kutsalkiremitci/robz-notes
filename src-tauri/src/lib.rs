@@ -22,21 +22,14 @@ use zeroize::Zeroizing;
 
 const EXT: &str = "robznote";
 
-#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-#[serde(rename_all = "lowercase")]
-enum Scope {
-    App,
-    Page,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 struct Settings {
     /// "tr", "en" ya da sistem dili için boş.
     language: String,
     theme: String,
+    /// Pencerenin tamamı yayından gizlenir. Tek tek gizlenen sayfalar buna bağlı değildir.
     shield: bool,
-    scope: Scope,
     /// Pencere arkada kalınca notların üstünü örter.
     curtain: bool,
     always_on_top: bool,
@@ -56,7 +49,6 @@ impl Default for Settings {
             language: String::new(),
             theme: "dark".into(),
             shield: true,
-            scope: Scope::App,
             curtain: matches!(shield::support(), shield::Support::Partial | shield::Support::None),
             always_on_top: false,
             shortcut: "Ctrl+Shift+Space".into(),
@@ -69,14 +61,24 @@ impl Default for Settings {
 }
 
 impl Settings {
+    fn load(text: &str) -> Option<Self> {
+        let json: Value = serde_json::from_str(text).ok()?;
+        // 1.0.0'daki "Seçtiğim sayfalar" seçeneği: pencere görünür, yalnızca gizlenen sayfalar gizli.
+        let pages_only = json["scope"] == "page";
+        let mut s: Self = serde_json::from_value(json).ok()?;
+        s.shield &= !pages_only;
+        Some(s)
+    }
+
     /// Gizli sayfanın içeriği ayrı bir panelde mi gösterilmeli?
+    /// Pencere yayındaysa gizlenen sayfanın içeriği hiçbir ayara bakılmadan panelde açılır.
     fn uses_pane(&self, page_hidden: bool, pane_works: bool) -> bool {
-        self.shield && self.scope == Scope::Page && page_hidden && pane_works
+        page_hidden && pane_works && !self.shield
     }
 
     /// Ana pencerenin tamamı gizlenmeli mi? Panelin çalıştığı yerde sayfa için gerek kalmaz.
     fn wants_hidden(&self, page_hidden: bool, pane_works: bool) -> bool {
-        self.shield && (self.scope == Scope::App || (page_hidden && !pane_works))
+        self.shield || (page_hidden && !pane_works)
     }
 }
 
@@ -644,7 +646,7 @@ pub fn run() {
             let store = Store::open(disk::open(&dir)?)?;
             let settings: Settings = store
                 .kv_get("settings")?
-                .and_then(|s| serde_json::from_str(&s).ok())
+                .and_then(|s| Settings::load(&s))
                 .unwrap_or_default();
             lang::set(&settings.language);
             if store.kv_get("welcomed")?.is_none() {
@@ -735,22 +737,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scope_decides_what_is_hidden() {
+    fn hidden_pages_stay_hidden_when_the_window_is_shown() {
         let mut s = Settings::default();
         assert!(s.wants_hidden(false, true) && s.wants_hidden(true, true) && !s.uses_pane(true, true));
-        s.scope = Scope::Page;
+        s.shield = false;
         // Panel varsa pencere yayında kalır, yalnızca gizli sayfanın içeriği panelde açılır.
         assert!(!s.wants_hidden(true, true) && s.uses_pane(true, true) && !s.uses_pane(false, true));
         // Panel yoksa gizli sayfada pencerenin tamamı gizlenmeye çalışılır.
         assert!(s.wants_hidden(true, false) && !s.uses_pane(true, false) && !s.wants_hidden(false, false));
-        s.shield = false;
-        assert!(!s.wants_hidden(true, false) && !s.uses_pane(true, true));
     }
 
     #[test]
     fn old_settings_files_still_load() {
-        let s: Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        let s = Settings::load(r#"{"theme":"light"}"#).unwrap();
         assert_eq!(s.theme, "light");
         assert!(s.shield);
+        assert!(!Settings::load(r#"{"shield":true,"scope":"page"}"#).unwrap().shield);
+        assert!(Settings::load(r#"{"shield":true,"scope":"app"}"#).unwrap().shield);
     }
 }

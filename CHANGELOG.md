@@ -3,6 +3,22 @@
 Her sürümün notları `## X.Y.Z` başlığı altında, önce Türkçe sonra İngilizce durur. Uygulamadaki yenilikler penceresi ve
 sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkların ve `<!-- -->` satırlarının biçimini bozma.
 
+## 1.0.1
+
+<!-- date 2026-12-24 -->
+<!-- tr -->
+- **Gizlenen sayfa düzeltmesi.** 1.0.0'da pencere gizlemesi kapalıyken “Yayında gizle” dediğin sayfanın içeriği yayında görünüyordu. Gizlediğin sayfa artık her durumda gizli kalır.
+- **Sadeleşen ayar.** Kapak yalnızca bütün pencereyi gizler. “Ne gizlensin?” seçeneği kalktı.
+
+<!-- en -->
+<details><summary>English</summary>
+
+- **Hidden page fix.** In 1.0.0, a page you chose to hide still showed on stream while window hiding was off. A hidden page now stays hidden in every case.
+- **Simpler setting.** The shutter only hides the whole window. The “What to hide” option is gone.
+
+</details>
+<!-- end -->
+
 ## 1.0.0
 
 <!-- date 2026-12-24 -->

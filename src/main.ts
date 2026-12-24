@@ -224,7 +224,8 @@ const sheetRect = () => {
   return { x: r.x, y: r.y, w: r.width, h: r.height };
 };
 
-const usesPane = (n?: Summary) => !IS_PANE && boot.paneWorks && settings.shield && settings.scope === "page" && !!n?.hidden;
+/** Pencere yayındaysa gizlenen sayfanın içeriği hiçbir ayara bakılmadan panelde açılır. */
+const usesPane = (n?: Summary) => !IS_PANE && boot.paneWorks && !settings.shield && !!n?.hidden;
 
 const put = (n: Summary) => void notes.set(n.id, n);
 
@@ -411,11 +412,7 @@ for (const e of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventList
 // ---- Yayında gizleme ----
 
 async function toggleShield() {
-  // Sayfa kapsamında kapak, açık olan sayfanın kapağıdır.
-  if (settings.shield && settings.scope === "page") {
-    const n = note();
-    if (n) return togglePageHidden(n);
-  }
+  if (IS_PANE) return askMain("shield");
   await updateSettings({ shield: !settings.shield });
 }
 
@@ -436,10 +433,9 @@ async function reopen() {
 }
 
 function shieldText(): [string, string] {
-  if (!settings.shield) return [t("Yayında görünüyor"), t("Gizleme kapalı")];
   if (paneActive) return status.active ? [t("Sayfa içeriği gizli"), t("Pencere yayında görünüyor")] : [t("Sayfa açılamadı"), t("Gizleme uygulanamadı")];
-  if (settings.scope === "page" && !status.want) return [t("Yayında görünüyor"), t("Bu sayfa herkese açık")];
-  const what = settings.scope === "app" ? t("Tüm uygulama") : t("Bu sayfa");
+  if (!status.want) return [t("Yayında görünüyor"), t("Gizleme kapalı")];
+  const what = settings.shield ? t("Tüm uygulama") : t("Bu sayfa");
   if (status.want && !status.active) {
     return status.support === "none" ? [t("Yayında görünüyor"), t("Bu sistem gizlemeyi desteklemiyor")] : [t("Yayında görünüyor"), t("Gizleme uygulanamadı")];
   }
@@ -450,12 +446,13 @@ function shieldText(): [string, string] {
 
 function renderShutter() {
   const [a, b] = shieldText();
-  const closed = status.want && status.active;
+  // Yalnızca sayfa içeriği gizliyken pencere yayındadır; kapak yarım kapanır.
+  const closed = !paneActive && status.want && status.active;
   shutter.querySelector("strong")!.textContent = a;
   shutter.querySelector(".shutter-text > span")!.textContent = b;
   shutter.setAttribute("aria-checked", String(closed));
   shutter.setAttribute("aria-label", `${a}. ${b}`);
-  shutter.classList.toggle("partial", closed && status.support === "partial");
+  shutter.classList.toggle("partial", paneActive ? status.active : closed && status.support === "partial");
 }
 
 let curtainTimer = 0;
@@ -1332,7 +1329,7 @@ document.addEventListener("keydown", (e) => {
     s: () => void flush(),
     l: () => void lockNow(),
   };
-  const action = e.shiftKey ? (key === "h" ? () => void (IS_PANE ? togglePageHidden(note()!) : toggleShield()) : undefined) : run[key];
+  const action = e.shiftKey ? (key === "h" ? () => void toggleShield() : undefined) : run[key];
   // AltGr'siz Türkçe klavyede ters bölü yok; fiziksel tuşu da kabul et.
   const chosen = action ?? (!e.shiftKey && e.code === "Backslash" ? toggleList : undefined);
   if (!chosen) return;
@@ -1409,6 +1406,7 @@ const paneCommands: Record<string, (id: string) => unknown> = {
   switch: switcher,
   search: focusSearch,
   settings: openSettings,
+  shield: toggleShield,
   list: toggleList,
   next: () => step(1),
   previous: () => step(-1),

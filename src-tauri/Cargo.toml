@@ -1,6 +1,6 @@
 [package]
 name = "robz-notes"
-version = "1.0.0"
+version = "1.0.1"
 description = "Yayında görünmeyen, hızlı ve yerel not defteri"
 license = "MIT"
 edition = "2021"

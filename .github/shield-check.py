@@ -40,6 +40,32 @@ def main_window():
     return max(windows(), key=lambda w: (w[2][2] - w[2][0]) * (w[2][3] - w[2][1]))[0]
 
 
+def during(name, act):
+    """İşlem sürerken art arda bakar: içerik bir anlığına bile görünmemeli."""
+    worst, stop = [0], threading.Event()
+
+    def watch():
+        while not stop.is_set():
+            worst[0] = max(worst[0], red(gdi()))
+
+    t = threading.Thread(target=watch)
+    t.start()
+    act()
+    stop.set()
+    t.join()
+    ok = worst[0] < LIMIT
+    print(f"== {name} sırasında en çok kırmızı: {worst[0]} {'tamam' if ok else 'HATA'}", flush=True)
+    if not ok:
+        failed.append(f"{name} sırasında")
+
+
+def panel():
+    """Gizli sayfayı kullanıcı görebiliyor mu? İçeriği taşıyan korumalı pencere ekranda olmalı."""
+    if len([w for w in windows() if w[1] == 17]) != 1:
+        failed.append("panel ekranda değil")
+        print("   panel ekranda değil: HATA")
+
+
 def key(*codes):
     for c in codes:
         u.keybd_event(c, 0, 0, 0)
@@ -101,6 +127,8 @@ def wgc():
 
 
 broken = {}
+# Masaüstündeki simgelerde de kırmızı var; sayfanın blokları 46.000 noktadan fazladır.
+LIMIT = 3000
 
 
 def red(im):
@@ -125,7 +153,7 @@ def look(name, hidden):
             print(f"   {how.__name__}: yok ({e})")
             continue
         n = red(im)
-        ok = n < 300 if hidden else n > 5000
+        ok = n < LIMIT if hidden else n > 5000
         print(f"   {how.__name__}: kırmızı {n} {'tamam' if ok else 'HATA'}", flush=True)
         if not ok:
             failed.append(f"{name} / {how.__name__}")
@@ -174,38 +202,51 @@ def stop():
 
 CTRL, SHIFT = 0x11, 0x10
 failed = []
-EYE = (135, 40)
+EYE = (84, 37)
 
-if __name__ == "__main__":
-    subprocess.run([sys.argv[1], "/S"], check=True)
 
-    start({"shield": True, "scope": "page"})
-    look("sayfa kapsamı, herkese açık", False)
+def shutter():
     key(CTRL, SHIFT, ord("H"))
-    look("sayfa kapsamı, kısayolla gizlendi", True)
+
+
+def minimize():
     h = main_window()
     u.ShowWindow(h, 6)
     time.sleep(1)
     u.ShowWindow(h, 9)
     time.sleep(2)
-    look("simge durumundan geri geldi", True)
-    u.MoveWindow(h, 60, 20, 900, 640, True)
-    look("pencere taşındı", True)
 
-    start({"shield": True, "scope": "page"})
+
+if __name__ == "__main__":
+    subprocess.run([sys.argv[1], "/S"], check=True)
+
+    start({"shield": False})
+    look("pencere yayında", False)
     click(*EYE)
-    look("sayfa kapsamı, göz düğmesiyle gizlendi", True)
-
-    start({"shield": True, "scope": "page"}, hidden=True)
-    look("sayfa kapsamı, gizli sayfayla açılış", True)
-
-    start({"shield": False, "scope": "app"})
-    look("gizleme kapalı", False)
-    click(*EYE)
-    look("gizleme kapalıyken sayfa gizlendi", True)
-
-    start({"shield": True, "scope": "app"})
+    look("sayfa gizlendi", True)
+    panel()
+    during("simge durumu", minimize)
+    u.SetForegroundWindow(main_window())
+    panel()
+    during("taşıma", lambda: (u.MoveWindow(main_window(), 60, 20, 940, 700, True), time.sleep(1)))
+    look("taşındı", True)
+    during("tüm uygulamayı gizleme", shutter)
     look("tüm uygulama gizli", True)
+    during("yalnızca sayfaya dönme", shutter)
+    look("yine yalnızca sayfa gizli", True)
+    panel()
+
+    # 1.0.0'ın iki ayarıyla kaydedilmiş notlar.
+    start({"shield": True, "scope": "page"}, hidden=True)
+    look("eski ayar, gizli sayfayla açılış", True)
+    panel()
+    start({"shield": True, "scope": "page"})
+    look("eski ayar, herkese açık sayfa", False)
+
+    during("açılış", lambda: start({"shield": True, "scope": "app"}))
+    look("varsayılan", True)
+    shutter()
+    look("kapak açıldı", False)
 
     stop()
     if "gdi" in broken:
