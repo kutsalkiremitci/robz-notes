@@ -87,7 +87,7 @@
     <td valign="top"><b>Quick switching</b><br>
       Press <kbd>Ctrl</kbd>+<kbd>P</kbd>, type a page name and go. Search knows Turkish letters: "isik" also finds "ışık".</td>
     <td valign="top"><b>Organized</b><br>
-      Categories, stars, pins and a trash. Twelve ready colors or your own RGB. Right-click a page to keep its preview out of the list.</td>
+      Drag a page onto a category, Starred, Hidden pages or Trash. Twelve ready colors or your own RGB. Right-click a page to keep its preview out of the list.</td>
     <td valign="top"><b>A real editor</b><br>
       Headings, text size, color, highlight, alignment, tables, collapsible sections, images and links. <code>/</code> opens the insert menu; Markdown pastes in and copies out.</td>
   </tr>

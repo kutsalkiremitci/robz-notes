@@ -87,7 +87,7 @@
     <td valign="top"><b>Sayfalar arasında hızlı geçiş</b><br>
       <kbd>Ctrl</kbd>+<kbd>P</kbd> ile sayfa adını yaz ve geç. Arama Türkçe harfleri tanır: "isik" yazınca "ışık" da çıkar.</td>
     <td valign="top"><b>Düzenli</b><br>
-      Kategori, yıldız, sabitleme ve çöp. On iki hazır renk ya da kendi RGB rengin. Bir sayfanın kısa açıklamasını sağ tıkla listeden gizle.</td>
+      Sayfayı tutup kategoriye, Yıldızlılar'a, Gizli sayfalar'a ya da Çöp'e bırak. On iki hazır renk ya da kendi RGB rengin. Bir sayfanın kısa açıklamasını sağ tıkla listeden gizle.</td>
     <td valign="top"><b>Word gibi editör</b><br>
       Başlık, yazı boyutu, renk, vurgulama, hizalama, tablo, açılır bölüm, resim ve bağlantılar. <code>/</code> ekleme menüsünü açar, Markdown yapıştırılır ve kopyalanır.</td>
   </tr>
