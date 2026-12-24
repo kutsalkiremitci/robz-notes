@@ -1,0 +1,262 @@
+<p align="center">
+  <a href="https://kutsalkiremitci.github.io/robz-notes/en/"><img src="docs/banner-en.png" alt="Robz Notes: You see it, your stream doesn't. Notes are open on the left half of the screen, the stream on the right shows only the game." width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases/latest"><img src="https://img.shields.io/github/v/release/kutsalkiremitci/robz-notes?style=flat-square&amp;label=release&amp;labelColor=000000&amp;color=5a5a5a" alt="Latest release"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases"><img src="https://img.shields.io/github/downloads/kutsalkiremitci/robz-notes/total?style=flat-square&amp;label=downloads&amp;labelColor=000000&amp;color=5a5a5a" alt="Total downloads"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/stargazers"><img src="https://img.shields.io/github/stars/kutsalkiremitci/robz-notes?style=flat-square&amp;logo=github&amp;label=stars&amp;labelColor=000000&amp;color=e3b341" alt="GitHub stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kutsalkiremitci/robz-notes?style=flat-square&amp;label=license&amp;labelColor=000000&amp;color=3a3a3a" alt="License: MIT"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Rust-Tauri%202-5a5a5a?style=flat-square&amp;logo=rust&amp;logoColor=white&amp;labelColor=000000" alt="Rust, Tauri 2">
+  <img src="https://img.shields.io/badge/installer-~3%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~3 MB">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Windows 10, 11">
+  <img src="https://img.shields.io/badge/Linux-deb%20%7C%20rpm%20%7C%20AppImage-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Linux: deb, rpm, AppImage">
+  <img src="https://img.shields.io/badge/macOS-dmg-3a3a3a?style=flat-square&amp;labelColor=000000" alt="macOS: dmg">
+  <img src="https://img.shields.io/badge/interface-Turkish-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Interface: Turkish">
+</p>
+
+<p align="center">
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe"><img src="https://img.shields.io/badge/FREE%20DOWNLOAD-WINDOWS%2010%20%C2%B7%2011-3a3a3a?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMiIvPjxwYXRoIGQ9Im02LjUgOS41IDUuNSA1LjUgNS41LTUuNSIvPjxwYXRoIGQ9Ik00IDIwLjVoMTYiLz48L3N2Zz4%3D&amp;labelColor=000000" alt="Free download: RobzNotes-Setup.exe, Windows 10 and 11"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Linux-amd64.deb"><img src="https://img.shields.io/badge/LINUX-.DEB-2b2b2b?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download for Linux: .deb"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Linux-x86_64.rpm"><img src="https://img.shields.io/badge/LINUX-.RPM-2b2b2b?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download for Linux: .rpm"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Linux-amd64.AppImage"><img src="https://img.shields.io/badge/LINUX-APPIMAGE-2b2b2b?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download for Linux: AppImage"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-macOS.dmg"><img src="https://img.shields.io/badge/MACOS-.DMG-2b2b2b?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="macOS: .dmg"></a>
+  <a href="https://github.com/kutsalkiremitci/robz-notes/stargazers"><img src="https://img.shields.io/github/stars/kutsalkiremitci/robz-notes?style=for-the-badge&amp;logo=github&amp;label=STAR&amp;labelColor=000000&amp;color=e3b341" alt="Star on GitHub"></a>
+  <br>
+  <a href="https://kutsalkiremitci.github.io/robz-notes/en/"><img src="https://img.shields.io/badge/WEBSITE-2b2b2b?style=for-the-badge" alt="Website"></a>
+  <a href="README.tr.md"><img src="https://img.shields.io/badge/T%C3%9CRK%C3%87E-2b2b2b?style=for-the-badge" alt="Türkçe"></a>
+  <a href="https://discord.gg/UyyEn7SHm4"><img src="https://img.shields.io/badge/DISCORD-FREE%20SUPPORT-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white&amp;labelColor=4752C4" alt="Discord: free support"></a>
+  <a href="https://kick.com/robzsogood"><img src="https://img.shields.io/badge/KICK-LIVE%20STREAMS-53FC18?style=for-the-badge&amp;logo=kick&amp;logoColor=53FC18&amp;labelColor=0B0E0F" alt="Kick: live streams"></a>
+</p>
+
+<h3 align="center">Open your notes while sharing your screen on Discord or streaming with OBS: you see them, your viewers do not.</h3>
+
+<p align="center">
+  <b>Robz Notes</b> is a fast, local notebook written in <b>Rust</b>.<br>
+  Passwords, to-dos and ideas stay on your computer, and the window starts hidden<br>
+  from streams and screenshots. The interface is in Turkish for now.
+</p>
+
+```diff
+- Open Notepad on stream and show everyone your password
+- Drag the window to another screen, switch scenes, switch back
++ Ctrl+Shift+Space: your notes in front of you, nothing on stream
++ Click the password: copied without ever being shown
+```
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Get started in 3 steps](#get-started-in-3-steps)
+- [Where hiding works](#where-hiding-works)
+- [Using it](#using-it)
+- [Questions](#questions)
+- [Security and privacy](#security-and-privacy)
+- [Development](#development)
+- [Support and contributing](#support-and-contributing)
+
+## What it does
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/tanitim/sifre-en.png" alt="Cover a password, copy it unseen. One click copies it." width="100%"></td>
+    <td width="50%"><img src="docs/tanitim/cagir-en.png" alt="Call it up without leaving the game: Ctrl, Shift and Space." width="100%"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/tanitim/sayfalar-en.png" alt="All your notes in one window: categories, colours, stars, pins and search." width="100%"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Stays off stream</b><br>
+      Hide the whole app or only the pages you choose. The shutter at the top left shows the real state.</td>
+    <td width="33%" valign="top"><b>Covered text</b><br>
+      Select a password and cover it. It is unreadable on screen, copied with a click, and kept out of Windows clipboard history.</td>
+    <td width="33%" valign="top"><b>Call it from anywhere</b><br>
+      <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> brings the window up while you are in a game. The same keys put it away.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Quick switching</b><br>
+      Press <kbd>Ctrl</kbd>+<kbd>P</kbd>, type a page name and go. Search knows Turkish letters: "isik" also finds "ışık".</td>
+    <td valign="top"><b>Organized</b><br>
+      Categories, stars, pins and a trash. Twelve ready colors or your own RGB. Right-click a page to keep its preview out of the list.</td>
+    <td valign="top"><b>A real editor</b><br>
+      Headings, text size, color, highlight, alignment, tables, collapsible sections, images and links. <code>/</code> opens the insert menu; Markdown pastes in and copies out.</td>
+  </tr>
+  <tr>
+    <td colspan="3" valign="top"><b>Subpages</b><br>
+      Instead of one long page, open more pages as tabs inside it. <kbd>Ctrl</kbd>+<kbd>T</kbd> adds one, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Share</b><br>
+      Save a page as a <code>.robznote</code> file. A friend opens it and it joins their own notes, images included.</td>
+    <td valign="top"><b>Small and fast</b><br>
+      The installer is about <b>3 MB</b>. Searching 10,000 pages took under 30 milliseconds on the test machine.</td>
+    <td valign="top"><b>Local</b><br>
+      No account, ads or usage statistics. Your notes are not sent to the internet.</td>
+  </tr>
+</table>
+
+## Get started in 3 steps
+
+1. **Download:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (about 3 MB).
+2. **Install:** run the file. It needs no administrator rights. If Windows shows **"Windows protected your PC"**, choose
+   **More info** › **Run anyway**; the file is not digitally signed yet.
+3. **Check it:** with the app open, take a snip with <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. If the window is
+   missing from the snip, hiding works.
+
+### Linux and macOS
+
+```bash
+sudo apt install ./RobzNotes-Linux-amd64.deb     # Debian, Ubuntu, Mint
+sudo dnf install ./RobzNotes-Linux-x86_64.rpm    # Fedora
+chmod +x RobzNotes-Linux-amd64.AppImage && ./RobzNotes-Linux-amd64.AppImage
+```
+
+For macOS, use [RobzNotes-macOS.dmg](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-macOS.dmg). The app is not notarized by Apple, so the first launch has
+to be allowed in **System Settings › Privacy & Security**.
+
+## Where hiding works
+
+| System | Status |
+|---|---|
+| Windows 10 2004 and later, Windows 11 | **Full.** The window does not appear in screen capture at all |
+| Older Windows | The window's area shows as black |
+| macOS 14 and earlier | **Full.** The window does not appear in screen capture |
+| macOS 15 and later | **Partial.** Programs that use ScreenCaptureKit (recent OBS, Zoom) [can still see it](https://developer.apple.com/forums/thread/792152) |
+| Linux | **None.** The app cannot hide itself. On KDE Plasma 6.6 and later you can hide it from the window menu |
+
+On Windows this uses [`WDA_EXCLUDEFROMCAPTURE`](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity).
+The app asks Windows whether hiding was really applied, and the shutter shows the answer.
+
+> [!TIP]
+> Where hiding does not work, turn on the setting that covers your notes when you switch to another window, and use the
+> shortcut to call them up and put them away.
+
+> [!WARNING]
+> This is not a security lock. It does not stop someone photographing your screen, or malware on your computer. File
+> pickers belong to the operating system and are visible on stream.
+
+## Using it
+
+<p align="center">
+  <img src="docs/screenshots/02-yayin-plani.png" alt="Robz Notes main window: shutter and categories on the left, the page list in the middle, the editor with subpage tabs on the right" width="92%">
+</p>
+
+### Hiding from the stream
+
+Click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>. In settings you choose what is hidden:
+
+- **The whole app:** the window is hidden whichever page is open.
+- **Only the pages you choose:** the window stays on stream. When you open a hidden page, only you see its contents.
+  Viewers see its title in the list and a note saying the page is hidden from the stream.
+
+<p align="center">
+  <img src="docs/screenshots/04-ayarlar.png" alt="Settings: hiding from the stream, window shortcut and theme" width="92%">
+</p>
+
+### Shortcuts
+
+| Shortcut | What it does |
+|---|---|
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> | Show or put away the window from anywhere (can be changed in settings) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Hide from or show on stream |
+| <kbd>Ctrl</kbd>+<kbd>N</kbd> | New page |
+| <kbd>Ctrl</kbd>+<kbd>T</kbd> | Add a subpage |
+| <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next subpage |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Go to a page |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> | Previous or next page |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Add a web or page link |
+
+## Questions
+
+<details>
+<summary><b>Where are my notes?</b></summary>
+
+Only on your computer. The data folder button in settings opens the folder; on Windows it is `%APPDATA%\com.robz.notes`.
+</details>
+
+<details>
+<summary><b>Are my notes encrypted?</b></summary>
+
+No. The database is stored as plain data, and so is covered text. Someone with access to your computer can read it.
+</details>
+
+<details>
+<summary><b>How do I move to another computer?</b></summary>
+
+Take a backup in settings: it saves all pages and images to one file. Import that file on the other computer.
+</details>
+
+<details>
+<summary><b>The window does not show up over a full screen game</b></summary>
+
+Some games take over the whole display. Switch the game to **borderless window** mode.
+</details>
+
+## Security and privacy
+
+- **It does not connect to the internet.** There is no account, update check or telemetry. Links open in your default browser.
+- **A hidden page's contents never enter the window on stream.** They open in a separate panel that sits on top of the main
+  window and is excluded from capture. The Rust side does not show the panel until it has confirmed that hiding is applied.
+- **No extra windows that leak.** The browser's right-click menu and tooltips can open as separate windows that show up on
+  stream, so the app uses its own.
+- **Shared files are checked.** Files that are not images are rejected, and importing never overwrites existing pages.
+
+## Development
+
+**You need:** [Rust](https://rustup.rs), Node.js 22+ and [Tauri's prerequisites](https://tauri.app/start/prerequisites/).
+
+```sh
+npm install
+npx tauri dev                          # open in development mode
+npx tauri build                        # installer
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+To rebuild the images and the [website](https://kutsalkiremitci.github.io/robz-notes/en/):
+
+```sh
+npm run build && npm install --no-save playwright-core
+node scripts/screenshots.mjs           # docs/screenshots, with sample notes
+node scripts/render-banners.mjs        # banner, promo images, link previews
+node site/build.mjs                    # site/dist
+```
+
+To run the end-to-end tests (Linux, needs `WebKitWebDriver`):
+
+```sh
+npx tauri build --debug --no-bundle
+xvfb-run -a npm run e2e
+ROBZ_NOTES_PANE=1 xvfb-run -a npm run e2e      # hidden page panel
+```
+
+```
+src/                 interface: TypeScript without a framework, Tiptap for the editor
+src-tauri/src/
+  store.rs           SQLite note store, search, share files
+  shield.rs          hiding from capture, and verifying it
+  pane.rs            the panel that shows a hidden page
+  lib.rs             commands, window, shortcut
+e2e/                 tests that drive the real app
+site/                website
+```
+
+**Releasing:** set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, write the
+notes in [`CHANGELOG.md`](CHANGELOG.md) and push a `vX.Y.Z` tag.
+
+## Support and contributing
+
+- **Stuck?** There is free help on [Discord](https://discord.gg/UyyEn7SHm4).
+- **Found a bug or have an idea?** [Open an issue](https://github.com/kutsalkiremitci/robz-notes/issues).
+- **Other Robz apps** are in [Robz Hub](https://github.com/kutsalkiremitci/robz-hub).
+- **If you like it,** a ⭐ helps more people find the project.
+
+## License
+
+[MIT](LICENSE). Open source parts used: [Tauri](https://tauri.app) (MIT / Apache-2.0), [Tiptap](https://tiptap.dev) (MIT),
+[Lucide](https://lucide.dev) (ISC), and the [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) and
+[Mona Sans](https://github.com/github/mona-sans) typefaces (SIL Open Font License 1.1).
