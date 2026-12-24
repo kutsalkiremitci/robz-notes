@@ -243,6 +243,7 @@ if __name__ == "__main__":
     start({"shield": True, "scope": "page"})
     look("eski ayar, herkese açık sayfa", False)
 
+    stop()
     during("açılış", lambda: start({"shield": True, "scope": "app"}))
     look("varsayılan", True)
     shutter()
