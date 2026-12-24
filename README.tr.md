@@ -92,7 +92,11 @@
       Başlık, yazı boyutu, renk, vurgulama, hizalama, tablo, açılır bölüm, resim ve bağlantılar. <code>/</code> ekleme menüsünü açar, Markdown yapıştırılır ve kopyalanır.</td>
   </tr>
   <tr>
-    <td colspan="3" valign="top"><b>Alt sayfalar</b><br>
+    <td valign="top"><b>Kilitli sayfalar</b><br>
+      Seçtiğin sayfaları parolayla kilitle. Yazıları ve resimleri ayrıca şifrelenir, aramada çıkmaz. Parolanı unutursan kurtarma koduyla açarsın.</td>
+    <td valign="top"><b>Şifreli kayıt</b><br>
+      Bütün notların diskte şifreli durur. Windows'ta anahtar kullanıcı hesabına bağlıdır, kopyalanan dosya başka yerde açılmaz.</td>
+    <td valign="top"><b>Alt sayfalar</b><br>
       Her şeyi alt alta yazmak yerine bir sayfanın içinde sekme sekme başka sayfalar aç. <kbd>Ctrl</kbd>+<kbd>T</kbd> ekler, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> geçer.</td>
   </tr>
   <tr>
@@ -141,7 +145,7 @@ sağlar. Uygulama gizlemenin gerçekten uygulandığını Windows'a sorar ve kap
 > Gizlemenin çalışmadığı sistemlerde **Başka pencereye geçince ört** ayarını aç ve notlarını kısayolla çağırıp kaldır.
 
 > [!WARNING]
-> Bu bir güvenlik kilidi değildir. Ekranın fotoğrafını çeken birini ya da bilgisayarındaki kötü niyetli bir programı
+> Gizlemek kilitlemek değildir. Ekranın fotoğrafını çeken birini ya da bilgisayarındaki kötü niyetli bir programı
 > durdurmaz. Dosya seçme pencereleri de işletim sistemine aittir ve yayında görünür.
 
 ## Kullanım
@@ -162,12 +166,30 @@ Sol üstteki kapağa tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>'
   <img src="docs/screenshots/tr/04-ayarlar.png" alt="Ayarlar: yayında gizleme, pencere kısayolu, tema ve yazı boyutu" width="92%">
 </p>
 
+### Sayfa kilitleme
+
+Bir sayfaya sağ tıklayıp **Parolayla kilitle**'yi seç. İlk seferde bütün kilitli sayfalar için tek bir parola oluşturur ve
+**5 kurtarma kodu** alırsın. Her kod bir kez çalışır.
+
+- Kilidi açmadan sayfanın yazıları ve resimleri okunamaz, aramada çıkmaz. Başlığı listede kalır.
+- Uygulamayı 5 dakika kullanmazsan kilitli sayfalar kapanır; süreyi **Ayarlar › Kilit ve güvenlik** bölümünden değiştir.
+  <kbd>Ctrl</kbd>+<kbd>L</kbd> hemen kapatır.
+
+<p align="center">
+  <img src="docs/screenshots/tr/09-kilitli-sayfa.png" alt="Kilitli bir sayfa: başlığı listede duruyor, içeriğinin yerinde parola ya da kurtarma kodu soruluyor" width="92%">
+</p>
+
+> [!IMPORTANT]
+> Kurtarma kodlarını bu bilgisayardan başka bir yerde sakla. Parolanı ve kodların hepsini kaybedersen kilitli sayfaları
+> kimse geri getiremez.
+
 ### Kısayollar
 
 | Kısayol | Ne yapar |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Boşluk</kbd> | Pencereyi her yerden getir veya kaldır (Ayarlar'dan değişir) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Yayında gizle veya göster |
+| <kbd>Ctrl</kbd>+<kbd>L</kbd> | Kilitli sayfaları kapat |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Yeni sayfa |
 | <kbd>Ctrl</kbd>+<kbd>T</kbd> | Alt sayfa ekle |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Sonraki alt sayfa |
@@ -191,13 +213,28 @@ Yalnızca bilgisayarında. **Ayarlar › Veri klasörü** klasörü açar; Windo
 <details>
 <summary><b>Notlarım şifreleniyor mu?</b></summary>
 
-Hayır. Veritabanı düz durur, örtülü metin de öyle. Bilgisayarına erişebilen biri okuyabilir.
+Evet, hepsi. Windows'ta anahtar kullanıcı hesabına bağlıdır. Linux ve macOS'ta aynı klasörde, yalnızca senin hesabının
+okuyabildiği bir dosyada durur. Açık bıraktığın bilgisayarın başına geçen biri uygulamayı yine açabilir; önemli sayfaları
+ayrıca kilitle.
+
+Yedek dosyası şifreli değildir, yalnızca içindeki kilitli sayfalar şifreli kalır.
+</details>
+
+<details>
+<summary><b>Kilit parolamı unuttum</b></summary>
+
+Parola yerine kurtarma kodlarından birini yaz, sonra yeni bir parola seç. Parola da kod da yoksa kilitli sayfalar geri
+gelmez.
 </details>
 
 <details>
 <summary><b>Başka bilgisayara nasıl taşırım?</b></summary>
 
 **Ayarlar › Yedek al** tüm sayfaları ve resimleri tek dosyaya kaydeder. Diğer bilgisayarda **İçe aktar** ile ekle.
+Kilitli sayfalar kilitli kalır ve aynı parolayla açılır.
+
+Windows'u sıfırlamadan önce de yedek al. Veri klasörünü kopyalamak yetmez, çünkü notlar yalnızca oluşturuldukları hesapta
+açılır.
 </details>
 
 <details>
@@ -214,6 +251,14 @@ Bazı oyunlar ekranı tek başına kullanır. Oyunu **kenarlıksız pencere** ki
   **Ayarlar › Güncellemeler**'den kapatabilirsin.
 - **Güncellemeler imzalıdır.** Kurmadan önce sorar ve dosyanın imzasını doğrular. Linux'ta yalnızca AppImage kendini
   günceller; .deb ve .rpm için indirme sayfası açılır.
+- **Notlar diskte şifrelidir.** Bunu [SQLCipher](https://www.zetetic.net/sqlcipher/) yapar. Windows'ta anahtarı DPAPI korur
+  ve kullanıcı hesabına bağlar. Linux ve macOS'ta anahtar dosyasını yalnızca dosya izinleri korur.
+- **Kilitli sayfaların ayrı şifrelemesi vardır:** XChaCha20-Poly1305. Anahtarı yalnızca parolan ya da bir kurtarma kodu
+  açar (Argon2id). İkisi de hiçbir yere kaydedilmez.
+- **Virüs hâlâ tehlikelidir.** Hesabında çalışan bir program açık notlarını görebilir. Kilitli bir sayfayı kilitliyken
+  okuyamaz, ama kilidi açtığında ekranını ve yazdığın parolayı görebilir.
+- **Paylaştığın kilitli sayfa o dosyada kilitli olmaz.** Dosyayı alan kişi parolasız açar; uygulama kaydetmeden önce bunu
+  söyler.
 - **Gizli sayfanın içeriği yayındaki pencereye hiç girmez.** İçerik, ana pencerenin üstüne oturan ayrı ve yakalamadan
   çıkarılmış bir panelde açılır. Rust tarafı gizlemeyi doğrulamadan paneli ekrana getirmez.
 - **Sızdıran ek pencere yok.** Tarayıcının sağ tık menüsü ve ipuçları ayrı pencerede açılıp yayında görünebildiği için
@@ -255,6 +300,8 @@ src-tauri/src/
   store.rs           SQLite not deposu, arama, paylaşma dosyası
   shield.rs          yayında gizleme ve doğrulaması
   pane.rs            gizli sayfanın içeriğini gösteren panel
+  disk.rs            not dosyasının şifrelemesi ve anahtarı
+  vault.rs           kilitli sayfaların parolası ve kurtarma kodları
   lib.rs             komutlar, pencere, kısayol
 e2e/                 gerçek uygulamayı süren testler
 ```
@@ -282,5 +329,6 @@ yap, [`CHANGELOG.md`](CHANGELOG.md)'ye notları yaz ve `vX.Y.Z` etiketini gönde
 ## Lisans
 
 [MIT](LICENSE). Kullanılan açık kaynak parçalar: [Tauri](https://tauri.app) (MIT / Apache-2.0),
-[Tiptap](https://tiptap.dev) (MIT), [Lucide](https://lucide.dev) (ISC),
+[Tiptap](https://tiptap.dev) (MIT),
+[SQLCipher](https://www.zetetic.net/sqlcipher/) (BSD), [OpenSSL](https://www.openssl.org) (Apache-2.0), [Lucide](https://lucide.dev) (ISC),
 [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) ve [Mona Sans](https://github.com/github/mona-sans) yazı tipleri (SIL Open Font License 1.1).
