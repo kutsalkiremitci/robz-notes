@@ -49,7 +49,10 @@ jobs:
             cp src-tauri/target/release/bundle/nsis/*-setup.exe.sig "check/$3.exe.sig"
           }
           build 9.0.1 English,Turkish new
+          # İngilizce metinler durursa tek dilli kurulum da İngilizce Windows'ta yarım İngilizce açılır.
+          sed -i "/ 1033 /d" src-tauri/installer/hooks.nsh
           build 9.0.0 Turkish tr
+          git checkout src-tauri/installer/hooks.nsh
           build 9.0.0 English,Turkish old
       - name: Kur, aç ve ekran görüntüsü al
         shell: powershell
