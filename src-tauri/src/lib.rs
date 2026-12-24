@@ -238,8 +238,22 @@ fn get_settings(app: State<App>) -> Settings {
 }
 
 #[tauri::command(async)]
-fn create_note(app: State<App>, category: Option<String>) -> Res<Summary> {
-    lock(&app.store).create("", &json!({"type":"doc","content":[{"type":"paragraph"}]}), category)
+fn create_note(app: State<App>, category: Option<String>, parent: Option<String>) -> Res<Summary> {
+    let empty = json!({"type":"doc","content":[{"type":"paragraph"}]});
+    match parent {
+        Some(of) => lock(&app.store).create_child(&of, &empty),
+        None => lock(&app.store).create("", &empty, category),
+    }
+}
+
+#[tauri::command(async)]
+fn move_child(app: State<App>, id: String, right: bool) -> Res<()> {
+    lock(&app.store).move_child(&id, right)
+}
+
+#[tauri::command(async)]
+fn detach_child(app: State<App>, id: String) -> Res<Summary> {
+    lock(&app.store).detach(&id)
 }
 
 #[tauri::command(async)]
@@ -577,7 +591,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            boot, ready, list_notes, open_note, settle_shield, create_note, save_note, patch_note,
+            boot, ready, list_notes, open_note, settle_shield, create_note, move_child, detach_child, save_note, patch_note,
             purge_trash, search_notes, save_category, delete_category, add_image, pick_image,
             export_notes, import_pick, import_data, save_settings, open_link, open_data_folder,
             copy_secret, read_clipboard, app_focused, focus_main, list_categories, get_settings,
