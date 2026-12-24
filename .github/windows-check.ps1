@@ -25,6 +25,18 @@ function Shot($name) {
   $bmp
 }
 
+# Kurulum penceresinin küçük görüntüsünü günlüğe de yazar; dosyaları indirmeden bakılabilir.
+function Log($name, $bmp) {
+  $w = [int]($bmp.Width * 0.62); $h = [int]($bmp.Height * 0.62)
+  $small = New-Object System.Drawing.Bitmap $bmp, $w, $h
+  $m = New-Object System.IO.MemoryStream
+  $small.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  $text = [Convert]::ToBase64String($m.ToArray())
+  "::group::$name"
+  for ($i = 0; $i -lt $text.Length; $i += 4000) { "IMG $name " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
+  "::endgroup::"
+}
+
 function AppWindows($process) {
   $ids = @(Get-Process $process -ErrorAction SilentlyContinue | ForEach-Object Id)
   $script:found = @()
@@ -50,7 +62,9 @@ foreach ($lang in @(@("en", "1033"), @("tr", "1055"))) {
   Start-Sleep 6
   $shell = New-Object -ComObject WScript.Shell
   foreach ($page in 1..5) {
-    (Shot "setup-$($lang[0])-$page").Dispose()
+    $image = Shot "setup-$($lang[0])-$page"
+    Log "setup-$($lang[0])-$page" $image
+    $image.Dispose()
     if ($page -lt 5) {
       $w = AppWindows "*setup*"
       if ($w) { [void][Win]::SetForegroundWindow($w[0].Handle) }
@@ -103,6 +117,8 @@ for ($x = $r.L + 20; $x -lt $r.R - 20; $x += 16) {
     if ($before.GetPixel($x, $y).ToArgb() -ne $shown.GetPixel($x, $y).ToArgb()) { $diff++ }
   }
 }
+Log "app-hidden" $after
+Log "app-visible" $shown
 "Gizleme kapalıyken değişen nokta: $diff / $total"
 if ($diff -lt $total * 0.5) { throw "Gizleme kapalıyken pencere görünmeliydi" }
 "Tamam: pencere gizliyken yakalamada yok, gizleme kapanınca var."
