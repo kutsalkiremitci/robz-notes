@@ -1,0 +1,66 @@
+name: Bug report / Hata bildirimi
+description: Something doesn't work as expected. / Bir şey beklendiği gibi çalışmıyor.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Turkish. / Türkçe ya da İngilizce yazabilirsin.
+
+        **Check your screenshots first:** they must not show real passwords or private notes.
+        **Önce ekran görüntülerine bak:** gerçek şifre ya da özel not görünmesin.
+  - type: input
+    id: version
+    attributes:
+      label: Robz Notes version / Sürüm
+      description: At the bottom of Settings. / Ayarlar'ın en altında.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system / İşletim sistemi
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Konu
+      options:
+        - Hiding on stream / Yayında gizleme
+        - Editor / Düzenleyici
+        - Pages, categories, search / Sayfalar, kategoriler, arama
+        - Import, export, backup / İçe aktarma, paylaşma, yedek
+        - Install and update / Kurulum ve güncelleme
+        - Other / Diğer
+    validations:
+      required: true
+  - type: input
+    id: capture
+    attributes:
+      label: Capture program / Yayın programı
+      description: Only for hiding problems. Include the version and capture method. / Yalnızca gizleme sorunlarında. Sürümü ve yakalama yöntemini de yaz.
+      placeholder: OBS 32, Display Capture (Windows 10 1903 and up)
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Ne oldu?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated? / Nasıl tekrarlanır?
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Privacy / Gizlilik
+      options:
+        - label: Nothing I attached contains real passwords or private notes. / Eklediklerimde gerçek şifre ya da özel not yok.
+          required: true

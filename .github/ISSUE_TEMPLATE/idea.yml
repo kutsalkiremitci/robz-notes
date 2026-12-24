@@ -1,0 +1,16 @@
+name: Idea / Öneri
+description: A new feature or an improvement. / Yeni bir özellik ya da iyileştirme.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do? / Ne yapmaya çalışıyorsun?
+      description: The situation matters more than the solution. / Çözümden çok durumu anlat.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work? / Nasıl çalışsın?
