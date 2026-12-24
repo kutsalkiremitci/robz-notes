@@ -77,7 +77,7 @@
 <table>
   <tr>
     <td width="33%" valign="top"><b>Yayında görünmez</b><br>
-      Tüm uygulamayı ya da yalnızca seçtiğin sayfaları gizle. Sol üstteki kapak o anki gerçek durumu gösterir.</td>
+      Tüm uygulamayı tek tıkla gizle ya da her zaman gizli kalacak sayfaları seç. Sol üstteki kapak o anki gerçek durumu gösterir.</td>
     <td width="33%" valign="top"><b>Örtülü metin</b><br>
       Şifreyi seçip ört. Ekranda okunmaz, tıklayınca kopyalanır ve Windows pano geçmişine düşmez.</td>
     <td width="33%" valign="top"><b>Her yerden çağır</b><br>
@@ -87,7 +87,7 @@
     <td valign="top"><b>Sayfalar arasında hızlı geçiş</b><br>
       <kbd>Ctrl</kbd>+<kbd>P</kbd> ile sayfa adını yaz ve geç. Arama Türkçe harfleri tanır: "isik" yazınca "ışık" da çıkar.</td>
     <td valign="top"><b>Düzenli</b><br>
-      Kategori, yıldız, sabitleme ve çöp. On iki hazır renk ya da kendi RGB rengin. Bir sayfanın kısa açıklamasını sağ tıkla listeden gizle.</td>
+      Sayfayı tutup kategoriye, Yıldızlılar'a, Gizli sayfalar'a ya da Çöp'e bırak. On iki hazır renk ya da kendi RGB rengin. Bir sayfanın kısa açıklamasını sağ tıkla listeden gizle.</td>
     <td valign="top"><b>Word gibi editör</b><br>
       Başlık, yazı boyutu, renk, vurgulama, hizalama, tablo, açılır bölüm, resim ve bağlantılar. <code>/</code> ekleme menüsünü açar, Markdown yapıştırılır ve kopyalanır.</td>
   </tr>
@@ -156,11 +156,11 @@ sağlar. Uygulama gizlemenin gerçekten uygulandığını Windows'a sorar ve kap
 
 ### Yayında gizleme
 
-Sol üstteki kapağa tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>'ye bas. **Ayarlar › Ne gizlensin?** bölümünde:
-
-- **Tüm uygulama:** pencere hangi sayfa açık olursa olsun gizlenir.
-- **Seçtiğim sayfalar:** pencere yayında görünür. Gizli bir sayfa açtığında içeriğini yalnızca sen görürsün; izleyen
-  sayfanın listedeki başlığını ve sağda **"Bu sayfa yayında gizli"** yazısını görür.
+- **Tüm uygulama:** sol üstteki kapağa tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>'ye bas. Kapak kapalıyken
+  pencere hangi sayfa açık olursa olsun gizlenir. İlk kurulumda kapak kapalıdır.
+- **Tek bir sayfa:** sayfaya sağ tıklayıp **Yayında gizle**'yi seç. Kapak açıkken, yani pencere yayında görünürken de
+  içeriği gizli kalır. İzleyen sayfanın listedeki başlığını, içeriğin yerinde de **"Bu sayfa yayında gizli"** yazısını görür.
+  Kapaktaki ışık turuncu olur ve **"Sayfa gizli"** yazar.
 
 <p align="center">
   <img src="docs/screenshots/tr/04-ayarlar.png" alt="Ayarlar: yayında gizleme, pencere kısayolu, tema ve yazı boyutu" width="92%">

@@ -49,14 +49,14 @@ cpSync(join(here, "assets"), join(out, "assets"), { recursive: true });
 cpSync(join(root, "assets", "logo.svg"), join(out, "assets", "logo.svg"));
 cpSync(join(root, "assets", "logo-small.svg"), join(out, "assets", "favicon.svg"));
 cpSync(join(root, "assets", "logo-256.png"), join(out, "assets", "apple-touch-icon.png"));
-for (const f of ["01-gizli-sayfa", "02-yayin-plani", "05-acik-tema", "06-kucuk-pencere", "07-secili-sayfa", "08-gizleme-kapali"]) for (const [l] of LANGS) cpSync(join(root, "docs", "screenshots", l, `${f}.png`), join(out, "assets", "img", l, `${f}.png`));
+for (const f of ["01-gizli-sayfa", "02-yayin-plani", "05-acik-tema", "06-kucuk-pencere", "07-secili-sayfa", "08-gizleme-kapali", "10-kucuk-acik"]) for (const [l] of LANGS) cpSync(join(root, "docs", "screenshots", l, `${f}.png`), join(out, "assets", "img", l, `${f}.png`));
 for (const [l] of LANGS) cpSync(join(root, "docs", `og-${l}.png`), join(out, "assets", "img", `og-${l}.png`));
 
 function page(t, dir) {
   const b = dir ? "../" : "";
   const [other] = LANGS.find(([l]) => l !== t.lang);
   const otherHref = dir ? "../" : "en/";
-  const app = (cls) => `<div class="win ${cls}"><picture><source media="(max-width: 700px)" srcset="${b}assets/img/${t.lang}/06-kucuk-pencere.png"><img src="${b}assets/img/${t.lang}/01-gizli-sayfa.png" width="2240" height="1480" alt=""></picture><img class="alt alt-page" src="${b}assets/img/${t.lang}/07-secili-sayfa.png" width="2240" height="1480" alt="" loading="lazy"><img class="alt alt-off" src="${b}assets/img/${t.lang}/08-gizleme-kapali.png" width="2240" height="1480" alt="" loading="lazy">${cls === "win-them" ? `<div class="pane"><p>${esc(t.scene.pane)}</p></div>` : `<img class="alt alt-sheet" src="${b}assets/img/${t.lang}/01-gizli-sayfa.png" width="2240" height="1480" alt="" loading="lazy">`}</div>`;
+  const app = (cls) => `<div class="win ${cls}"><picture><source media="(max-width: 700px)" srcset="${b}assets/img/${t.lang}/06-kucuk-pencere.png"><img src="${b}assets/img/${t.lang}/01-gizli-sayfa.png" width="2240" height="1480" alt=""></picture><img class="alt alt-page" src="${b}assets/img/${t.lang}/07-secili-sayfa.png" width="2240" height="1480" alt="" loading="lazy"><picture><source media="(max-width: 700px)" srcset="${b}assets/img/${t.lang}/10-kucuk-acik.png"><img class="alt alt-off" src="${b}assets/img/${t.lang}/08-gizleme-kapali.png" width="2240" height="1480" alt="" loading="lazy"></picture>${cls === "win-them" ? `<div class="pane"><p>${esc(t.scene.pane)}</p></div>` : `<img class="alt alt-sheet" src="${b}assets/img/${t.lang}/01-gizli-sayfa.png" width="2240" height="1480" alt="" loading="lazy">`}</div>`;
   const button = `<a class="btn" href="${href(FILES[0][2])}" data-file="${FILES[0][2]}">${esc(t.download)}</a>`;
   return `<!doctype html>
 <html lang="${t.lang}">

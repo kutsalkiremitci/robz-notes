@@ -34,7 +34,7 @@ function bridge({ notes, categories, settings, last, lang }) {
   };
   const commands = {
     get_lang: () => lang,
-    boot: () => ({ settings, notes: notes.map(summary), categories, last, updatedFrom: null, paneWorks: true, os: "windows", version: "1.0.0" }),
+    boot: () => ({ settings, notes: notes.map(summary), categories, last, updatedFrom: null, paneWorks: true, os: "windows", version: "1.0.2" }),
     list_notes: () => notes.map(summary),
     open_note: ({ id }) => find(id),
     vault_state: () => ({ exists: true, unlocked: false, codesLeft: 5, recovered: false }),
@@ -83,7 +83,7 @@ async function shot(lang, name, { last, settings = {}, size = [1120, 740], act }
 
 async function all(lang) {
   await shot(lang, "01-gizli-sayfa", { last: "valorant" });
-  // Sitedeki karşılaştırma: diğer iki gizleme seçeneğinde kapak farklı görünür
+  // Sitedeki karşılaştırma: kapak açıkken gizli bir sayfa ve sıradan bir sayfa
   await shot(lang, "07-secili-sayfa", { last: "valorant", settings: { shield: false } });
   await shot(lang, "08-gizleme-kapali", { last: "plan", settings: { shield: false } });
   await shot(lang, "02-yayin-plani", { last: "plan" });
@@ -101,6 +101,7 @@ async function all(lang) {
   await shot(lang, "09-kilitli-sayfa", { last: "gunluk" });
   // Site ve tanıtım görsellerindeki küçük pencere: yalnızca sayfa
   await shot(lang, "06-kucuk-pencere", { last: "valorant", size: [560, 620] });
+  await shot(lang, "10-kucuk-acik", { last: "plan", settings: { shield: false }, size: [560, 620] });
 }
 
 try {
