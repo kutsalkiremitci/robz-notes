@@ -3,12 +3,14 @@
 Her sürümün notları `## X.Y.Z` başlığı altında, önce Türkçe sonra İngilizce durur. Uygulamadaki yenilikler penceresi ve
 sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkların ve `<!-- -->` satırlarının biçimini bozma.
 
-## 0.1.0
+## 1.0.0
 
 <!-- date 2026-12-24 -->
 <!-- tr -->
 - **Yayında gizleme.** Uygulamanın tamamı ya da yalnızca seçtiğin sayfaların içeriği Discord ve OBS yayınında görünmez. Sol üstteki kapak gerçek durumu gösterir.
 - **Örtülü metin.** Şifreler ekranda okunmaz, tıklayınca kopyalanır.
+- **Kilitli sayfalar.** Seçtiğin sayfalar parolayla açılır ve içerikleri ayrıca şifrelenir. Parolanı unutursan kurtarma kodlarından biriyle geri alırsın.
+- **Şifreli kayıt.** Bütün notların diskte şifreli durur; dosyayı kopyalayan biri okuyamaz.
 - **Alt sayfalar.** Bir sayfanın içine sekmeler hâlinde başka sayfalar ekle.
 - **Zengin düzenleyici.** Tablo, açılır bölüm, yapılacaklar listesi, resim, bağlantı, vurgulama, yazı boyutu ve Markdown. Eklemek için `/` yaz.
 - **Düzen.** Kategori, 12 renk ve özel renk, yıldız, sabitleme, çöp, arama ve hızlı geçiş. Kısa açıklaması görünmesin istediğin sayfada onu gizle.
@@ -21,6 +23,8 @@ sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkl
 
 - **Hiding on stream.** The whole app, or only the content of pages you choose, stays out of Discord and OBS streams. The shutter at the top left shows the real state.
 - **Covered text.** Passwords are unreadable on screen and copied with a click.
+- **Locked pages.** Pages you choose open with a password, and their content is encrypted separately. If you forget it, a recovery code gets them back.
+- **Encrypted storage.** All your notes are encrypted on disk, so someone who copies the file can't read it.
 - **Subpages.** Add more pages inside a page, shown as tabs.
 - **Rich editor.** Tables, collapsible sections, to-do lists, images, links, highlights, text sizes and Markdown. Type `/` to insert.
 - **Organizing.** Categories, 12 colors plus your own, stars, pins, trash, search and a quick switcher. Hide the preview of any page you like.
