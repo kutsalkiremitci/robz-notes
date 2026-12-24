@@ -10,18 +10,18 @@ import { chromium } from "playwright-core";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const url = (p) => pathToFileURL(join(root, p)).href;
-const shot = (name) => url(`docs/screenshots/${name}.png`);
+const shot = (t, name) => url(`docs/screenshots/${t.lang}/${name}.png`);
 mkdirSync(join(root, "docs", "tanitim"), { recursive: true });
 
 const T = {
   tr: {
-    h1: "Sen görürsün, yayın görmez.", sub: "Rust ile yazılmış, yerel ve açık kaynak not defteri.", you: "Senin ekranın", them: "Yayında görünen",
+    lang: "tr", h1: "Sen görürsün, yayın görmez.", sub: "Rust ile yazılmış, yerel ve açık kaynak not defteri.", you: "Senin ekranın", them: "Yayında görünen",
     secret: ["Şifreyi ört, görmeden kopyala", "Tıklayınca kopyalanır, ekranda hiç okunmaz."],
     pages: ["Bütün notların tek pencerede", "Kategori, renk, yıldız, sabitleme ve hızlı arama."],
     call: ["Oyundan çıkmadan çağır", "Aynı tuşlar getirir, aynı tuşlar kaldırır.", ["Ctrl", "Shift", "Boşluk"]],
   },
   en: {
-    h1: "You see it, your stream doesn't.", sub: "A local, open source notepad written in Rust.", you: "Your screen", them: "What the stream shows",
+    lang: "en", h1: "You see it, your stream doesn't.", sub: "A local, open source notepad written in Rust.", you: "Your screen", them: "What the stream shows",
     secret: ["Cover a password, copy it unseen", "One click copies it. It never shows on screen."],
     pages: ["All your notes in one window", "Categories, colours, stars, pins and fast search."],
     call: ["Call it up without leaving the game", "The same keys show it and put it away.", ["Ctrl", "Shift", "Space"]],
@@ -47,7 +47,7 @@ p { color: #b3b3b3; }
 kbd { display: flex; align-items: end; height: 178px; padding: 16px 20px; border-radius: 15px; background: linear-gradient(#3b3b3b, #2a2a2a); box-shadow: inset 0 1px #555, 0 7px 0 #111; font: 650 25px M; }
 `;
 const scene = (t, box, win, cut) => `<div class="scene" style="${box};--cut:${cut}">
-  <div class="view"><img class="world" src="${url("site/assets/scene.svg")}"><img class="win" style="${win}" src="${shot("06-kucuk-pencere")}"></div>
+  <div class="view"><img class="world" src="${url("site/assets/scene.svg")}"><img class="win" style="${win}" src="${shot(t, "06-kucuk-pencere")}"></div>
   <div class="view them"><img class="world" src="${url("site/assets/scene.svg")}"></div>
   <span class="tag" style="left:24px">${t.you}</span><span class="tag" style="right:24px"><i></i>${t.them}</span><div class="cut"><span></span></div></div>`;
 const brand = (s = 54) => `<div class="brand"><img src="${url("assets/logo.svg")}" width="${s}" height="${s}">Robz Notes</div>`;
@@ -62,9 +62,9 @@ const head = ([h, p], style) => `<div style="position:absolute;${style}"><h2 sty
 const PANELS = {
   // Örtülü şifre satırı: ekran görüntüsünün ilgili bölümü büyütülür
   sifre: (t) => `<body style="background:#a3a3a3;color:#000"><style>p{color:#222}</style>${head(t.secret, "left:64px;top:64px;width:440px")}
-    <div style="position:absolute;left:560px;top:70px;width:700px;height:600px;border-radius:14px 0 0 0;overflow:hidden;box-shadow:0 20px 60px #0006"><img src="${shot("06-kucuk-pencere")}" style="position:absolute;width:980px;left:0;top:-322px"></div>`,
+    <div style="position:absolute;left:560px;top:70px;width:700px;height:600px;border-radius:14px 0 0 0;overflow:hidden;box-shadow:0 20px 60px #0006"><img src="${shot(t, "06-kucuk-pencere")}" style="position:absolute;width:980px;left:0;top:-322px"></div>`,
   sayfalar: (t) => `<body style="background:#1a1a1a">${head(t.pages, "left:64px;top:64px;width:400px")}
-    <img src="${shot("02-yayin-plani")}" style="position:absolute;left:510px;top:64px;width:960px;border-radius:12px;box-shadow:0 0 0 1px #4a4a4a">`,
+    <img src="${shot(t, "02-yayin-plani")}" style="position:absolute;left:510px;top:64px;width:960px;border-radius:12px;box-shadow:0 0 0 1px #4a4a4a">`,
   cagir: (t) => `${head(t.call, "left:64px;top:64px;width:470px")}
     <div style="position:absolute;left:620px;top:108px;width:516px;display:grid;grid-template-columns:1fr 1.35fr;gap:14px">${t.call[2].map((k, i) => `<kbd${i === 2 ? ' style="grid-column:1/-1"' : ""}>${k}</kbd>`).join("")}</div>`,
 };
