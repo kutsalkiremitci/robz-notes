@@ -17,6 +17,9 @@ name: Sürüm
 on:
   push:
     tags: ["v*"]
+  # Actions sayfasındaki "Run workflow" düğmesi: sürüm numarasını package.json'dan alır. Etiket, taslak
+  # yayınlanınca oluşur.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,8 +50,8 @@ jobs:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - name: Sürüm numaraları etiketle aynı mı
         run: |
-          v="${GITHUB_REF_NAME#v}"
-          test "$(node -p 'require("./package.json").version')" = "$v"
+          v="$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF_TYPE" != tag || test "$GITHUB_REF_NAME" = "v$v"
           test "$(node -p 'require("./src-tauri/tauri.conf.json").version')" = "$v"
           grep -q "^version = \"$v\"" src-tauri/Cargo.toml
           grep -q "^## $v" CHANGELOG.md
@@ -103,9 +106,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="$(node -p 'require("./package.json").version')"
           awk -v h="## $v" '$0 == h {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           node .github/latest.mjs "$v" notes.md out
           rm out/*.sig
           (cd out && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" --draft out/* --title "Robz Notes $v" --notes-file notes.md
+          gh release create "v$v" --draft --target "$GITHUB_SHA" out/* --title "Robz Notes $v" --notes-file notes.md
