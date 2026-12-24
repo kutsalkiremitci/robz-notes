@@ -4,7 +4,7 @@
 //! Bu yüzden gizli sayfanın içeriği, ana pencerenin sağ tarafının tam üstüne oturan çerçevesiz
 //! ikinci bir pencerede açılır. İzleyici onun yerine altındaki "gizli sayfa" yazısını görür.
 
-use crate::{lock, main_window, shield, App, Res};
+use crate::{lang, lock, main_window, shield, App, Res};
 use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow,
@@ -129,7 +129,7 @@ pub fn pane_open(handle: AppHandle, app: State<App>, id: String, rect: Rect) -> 
                 .build()
         })
         .map(drop)
-        .map_err(|e| format!("Gizli sayfa açılamadı: {e}"))
+        .map_err(|e| format!("{}: {e}", lang::t("Gizli sayfa açılamadı", "The hidden page couldn't be opened")))
 }
 
 #[tauri::command(async)]

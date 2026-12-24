@@ -1,5 +1,6 @@
 //! Notların yerel SQLite deposu. Arayüzden ve işletim sisteminden bağımsızdır.
 
+use crate::lang::t;
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
@@ -342,7 +343,7 @@ impl Store {
             .query_row(&format!("{SELECT} WHERE n.id = ?1"), [id], summary)
             .optional()
             .map_err(err)?
-            .ok_or_else(|| "Sayfa bulunamadı.".into())
+            .ok_or_else(|| t("Sayfa bulunamadı.", "Page not found.").into())
     }
 
     pub fn get(&self, id: &str) -> Res<Note> {
@@ -397,7 +398,7 @@ impl Store {
             .query_row("SELECT coalesce(parent, id) FROM notes WHERE id = ?1", [id], |r| r.get(0))
             .optional()
             .map_err(err)?
-            .ok_or_else(|| "Sayfa bulunamadı.".into())
+            .ok_or_else(|| t("Sayfa bulunamadı.", "Page not found.").into())
     }
 
     /// Alt sayfayı yanındakiyle yer değiştirir.
@@ -458,7 +459,7 @@ impl Store {
             Patch::Category(v) => self.db.execute("UPDATE notes SET category = ?2 WHERE id = ?1", params![id, v]),
             Patch::Color(v) => {
                 if !valid_color(v) {
-                    return Err("Bilinmeyen renk.".into());
+                    return Err(t("Bilinmeyen renk.", "Unknown color.").into());
                 }
                 self.db.execute("UPDATE notes SET color = ?2 WHERE id = ?1", params![id, v])
             }
@@ -556,10 +557,10 @@ impl Store {
     pub fn save_category(&self, id: Option<String>, name: &str, color: Option<String>) -> Res<Category> {
         let name = name.trim().to_string();
         if name.is_empty() {
-            return Err("Kategoriye bir ad yaz.".into());
+            return Err(t("Kategoriye bir ad yaz.", "Give the category a name.").into());
         }
         if !valid_color(&color) {
-            return Err("Bilinmeyen renk.".into());
+            return Err(t("Bilinmeyen renk.", "Unknown color.").into());
         }
         let id = id.unwrap_or_else(new_id);
         self.db
@@ -581,9 +582,9 @@ impl Store {
 
     pub fn add_image(&self, data: &[u8]) -> Res<String> {
         if data.len() > MAX_IMAGE {
-            return Err("Resim 25 MB'tan büyük. Daha küçük bir resim seç.".into());
+            return Err(t("Resim 25 MB'tan büyük. Daha küçük bir resim seç.", "The image is larger than 25 MB. Choose a smaller one.").into());
         }
-        let mime = image_mime(data).ok_or("Bu dosya eklenemiyor. PNG, JPEG, GIF veya WebP seç.")?;
+        let mime = image_mime(data).ok_or(t("Bu dosya eklenemiyor. PNG, JPEG, GIF veya WebP seç.", "This file can't be added. Choose a PNG, JPEG, GIF or WebP."))?;
         let id = new_id();
         self.db
             .execute("INSERT INTO images VALUES (?1, ?2, ?3)", params![id, mime, data])
@@ -646,15 +647,15 @@ impl Store {
     /// Paketi yeni kimliklerle ekler; mevcut sayfaların üzerine asla yazmaz.
     pub fn import(&mut self, data: &[u8]) -> Res<Vec<String>> {
         let bundle: Bundle =
-            serde_json::from_slice(data).map_err(|_| "Bu dosya bir Robz Notes sayfası değil.")?;
+            serde_json::from_slice(data).map_err(|_| t("Bu dosya bir Robz Notes sayfası değil.", "This file isn't a Robz Notes page."))?;
         if bundle.format != FORMAT {
-            return Err("Bu dosya bir Robz Notes sayfası değil.".into());
+            return Err(t("Bu dosya bir Robz Notes sayfası değil.", "This file isn't a Robz Notes page.").into());
         }
         if bundle.version != 1 {
-            return Err("Bu dosya daha yeni bir Robz Notes sürümüyle kaydedilmiş. Uygulamayı güncelle.".into());
+            return Err(t("Bu dosya daha yeni bir Robz Notes sürümüyle kaydedilmiş. Uygulamayı güncelle.", "This file was saved with a newer version of Robz Notes. Update the app.").into());
         }
         if bundle.notes.iter().any(|n| n.doc["type"] != "doc") {
-            return Err("Dosyadaki bir sayfa okunamadı. Hiçbir şey eklenmedi.".into());
+            return Err(t("Dosyadaki bir sayfa okunamadı. Hiçbir şey eklenmedi.", "A page in the file couldn't be read. Nothing was added.").into());
         }
 
         self.db.execute_batch("BEGIN").map_err(err)?;
@@ -668,7 +669,7 @@ impl Store {
     fn import_rows(&self, bundle: Bundle) -> Res<Vec<String>> {
         let mut image_map = HashMap::new();
         for img in bundle.images {
-            let data = B64.decode(&img.data).map_err(|_| "Dosyadaki bir resim bozuk. Hiçbir şey eklenmedi.")?;
+            let data = B64.decode(&img.data).map_err(|_| t("Dosyadaki bir resim bozuk. Hiçbir şey eklenmedi.", "An image in the file is damaged. Nothing was added."))?;
             image_map.insert(img.id, self.add_image(&data)?);
         }
         let mut cat_map = HashMap::new();
