@@ -146,7 +146,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-left: auto; }
   .scene { aspect-ratio: 4 / 5; }
   .win { left: 9%; width: 82%; top: 14%; }
   .win .alt { display: none !important; }
-  .pane { position: absolute; inset: 0; place-content: center; background: var(--paper); color: var(--soft); font-size: 16px; }
+  .pane { position: absolute; inset: 0; padding: 0 8% 0 18%; text-align: center; place-content: center; background: var(--paper); color: var(--soft); font-size: 16px; }
   .demo[data-mode="page"] .pane { display: grid; }
   .tag { font-size: 13px; padding: 5px 10px; top: 10px; }
   .tag-you { left: 10px; }

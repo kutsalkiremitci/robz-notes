@@ -4,6 +4,12 @@
 #   2. CHANGELOG.md'ye "## X.Y.Z" başlığıyla notları yaz
 #   3. git tag vX.Y.Z && git push origin vX.Y.Z
 #
+# Uygulama içi güncelleme için TAURI_SIGNING_PRIVATE_KEY depo sırrı gerekir. Anahtar kaybolursa yüklü uygulamalar
+# yeni sürümü kabul etmez; yedeğini depo dışında sakla.
+#
+# Sürüm taslak olarak oluşur: Robz Hub ve uygulama onu ancak GitHub'da "Publish release" denince görür.
+# Önce taslaktaki kurulumu dene, sonra yayınla.
+#
 # Dosya adları sabittir: README'deki bağlantılar ve Robz Hub onları bu adlarla bulur.
 
 name: Sürüm
@@ -22,7 +28,7 @@ jobs:
         include:
           - { os: windows-latest, args: "--bundles nsis" }
           - { os: ubuntu-22.04, args: "--bundles deb,rpm,appimage" }
-          - { os: macos-latest, args: "--bundles dmg --target universal-apple-darwin" }
+          - { os: macos-latest, args: "--bundles app,dmg --target universal-apple-darwin" }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -52,18 +58,27 @@ jobs:
       - run: npm run build
       - run: cargo test
         working-directory: src-tauri
-      - run: npx tauri build ${{ matrix.args }}
+      - run: npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
       - name: Dosyaları adlandır
         run: |
           mkdir out
           b=src-tauri/target/release/bundle
           case "$RUNNER_OS" in
-            Windows) cp $b/nsis/*-setup.exe out/RobzNotes-Setup.exe ;;
+            Windows) cp $b/nsis/*-setup.exe out/RobzNotes-Setup.exe
+              cp $b/nsis/*-setup.exe.sig out/RobzNotes-Setup.exe.sig ;;
             Linux)
               cp $b/deb/*.deb out/RobzNotes-Linux-amd64.deb
               cp $b/rpm/*.rpm out/RobzNotes-Linux-x86_64.rpm
-              cp $b/appimage/*.AppImage out/RobzNotes-Linux-amd64.AppImage ;;
-            macOS) cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/RobzNotes-macOS.dmg ;;
+              cp $b/appimage/*.AppImage out/RobzNotes-Linux-amd64.AppImage
+              cp $b/appimage/*.AppImage.sig out/RobzNotes-Linux-amd64.AppImage.sig ;;
+            macOS)
+              b=src-tauri/target/universal-apple-darwin/release/bundle
+              cp $b/dmg/*.dmg out/RobzNotes-macOS.dmg
+              cp $b/macos/*.app.tar.gz out/RobzNotes-macOS.app.tar.gz
+              cp $b/macos/*.app.tar.gz.sig out/RobzNotes-macOS.app.tar.gz.sig ;;
           esac
       - uses: actions/upload-artifact@v4
         with:
@@ -86,6 +101,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          (cd out && sha256sum * > SHA256SUMS.txt)
           awk -v h="## $v" '$0 == h {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" out/* --title "Robz Notes $v" --notes-file notes.md
+          node .github/latest.mjs "$v" notes.md out
+          rm out/*.sig
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --draft out/* --title "Robz Notes $v" --notes-file notes.md

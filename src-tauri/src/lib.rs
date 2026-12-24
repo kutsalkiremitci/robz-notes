@@ -2,6 +2,7 @@ mod lang;
 mod pane;
 mod shield;
 mod store;
+mod update;
 
 use lang::t;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,8 @@ struct Settings {
     text_size: u8,
     /// 0: çöp kendiliğinden boşalmaz.
     trash_days: u32,
+    /// Açılışta ve günde bir yeni sürüm var mı diye GitHub'a bakılır.
+    check_updates: bool,
 }
 
 impl Default for Settings {
@@ -53,6 +56,7 @@ impl Default for Settings {
             shortcut: "Ctrl+Shift+Space".into(),
             text_size: 17,
             trash_days: 30,
+            check_updates: true,
         }
     }
 }
@@ -78,6 +82,7 @@ struct App {
     /// Arayüz hazır olmadan içe aktarılan sayfalar.
     imported: Mutex<Vec<String>>,
     pane: Mutex<pane::Pane>,
+    update: Mutex<Option<tauri_plugin_updater::Update>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -166,6 +171,8 @@ struct Boot {
     last: Option<String>,
     /// Bu sistemde gizli sayfa içeriği ayrı panelde gösterilebiliyor mu?
     pane_works: bool,
+    /// Güncellemeden sonraki ilk açılışta bir önceki sürüm.
+    updated_from: Option<String>,
     os: &'static str,
     version: &'static str,
 }
@@ -173,6 +180,11 @@ struct Boot {
 #[tauri::command(async)]
 fn boot(app: State<App>) -> Res<Boot> {
     let store = lock(&app.store);
+    let version = env!("CARGO_PKG_VERSION");
+    let before = store.kv_get("version")?;
+    if before.as_deref() != Some(version) {
+        store.kv_set("version", version)?;
+    }
     let imported = std::mem::take(&mut *lock(&app.imported));
     Ok(Boot {
         settings: lock(&app.settings).clone(),
@@ -180,8 +192,9 @@ fn boot(app: State<App>) -> Res<Boot> {
         categories: store.categories()?,
         last: imported.into_iter().next().or(store.kv_get("last")?),
         pane_works: pane::works(app.support),
+        updated_from: before.filter(|v| v != version),
         os: std::env::consts::OS,
-        version: env!("CARGO_PKG_VERSION"),
+        version,
     })
 }
 
@@ -514,6 +527,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::new()
@@ -568,6 +582,7 @@ pub fn run() {
                 want: Mutex::new(true),
                 imported: Mutex::default(),
                 pane: Mutex::default(),
+                update: Mutex::default(),
             });
             let handle = app.handle();
             reapply_shield(handle);
@@ -612,6 +627,7 @@ pub fn run() {
             export_notes, import_pick, import_data, save_settings, open_link, open_data_folder,
             copy_secret, read_clipboard, app_focused, focus_main, list_categories, get_settings,
             pane::pane_open, pane::pane_current, pane::pane_shown, pane::pane_close, pane::pane_rect,
+            update::check_update, update::install_update,
             pane::pane_suspend, pane::pane_focus
         ])
         .build(tauri::generate_context!())

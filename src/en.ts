@@ -75,8 +75,8 @@ export const EN = {
   "Sistem": "System",
   "Yazı boyutu": "Text size",
   "Notların": "Your notes",
-  "Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, uygulama internete bir şey göndermez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir.":
-    "Your notes stay on this computer. There is no account and no tracking, and the app sends nothing to the internet. The file isn't encrypted: someone with access to your computer can read it.",
+  "Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, notların internete gönderilmez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir.":
+    "Your notes stay on this computer. There is no account and no tracking, and your notes are never sent to the internet. The file isn't encrypted: someone with access to your computer can read it.",
   "Yedek al": "Back up",
   "Tüm sayfalar ve resimler tek dosyaya kaydedilir.": "Saves every page and image to a single file.",
   "İçe aktar": "Import",
@@ -105,6 +105,28 @@ export const EN = {
   "Ayarlar": "Settings",
   "Robz Notes {0}, MIT lisanslı açık kaynak.": "Robz Notes {0}, open source under the MIT license.",
   "Kapat": "Close",
+
+  // Güncelleme ve sürüm geçmişi
+  "Güncelleme": "Update",
+  "Güncellemeler": "Updates",
+  "Yeni sürümleri denetle": "Check for new versions",
+  "Açılışta ve günde bir kez GitHub'daki sürüm dosyasına bakılır. Notların ya da sana ait bir bilgi gönderilmez.": "Looks at the release file on GitHub at launch and once a day. Your notes and personal details are never sent.",
+  "Kullandığın sürüm {0}.": "You have version {0}.",
+  "Şimdi denetle": "Check now",
+  "En yeni sürümü kullanıyorsun.": "You have the latest version.",
+  "Sürüm geçmişi": "Version history",
+  "Her sürümde neyin değiştiğini gösterir.": "See what changed in each version.",
+  "Geçmişi aç": "Open history",
+  "Yenilikler": "What's new",
+  "Robz Notes {0} sürümüne güncellendi.": "Robz Notes was updated to {0}.",
+  "Yüklü": "Installed",
+  "Yeni sürüm: {0}": "New version: {0}",
+  "Bu sürümün notu yok.": "This version has no notes.",
+  "Sonra": "Later",
+  "Güncelle ve yeniden başlat": "Update and restart",
+  "İndirme sayfasını aç": "Open download page",
+  "İndiriliyor": "Downloading",
+  "Yeniden dene": "Try again",
 
   // Liste
   "Adsız gizli sayfa": "Untitled hidden page",

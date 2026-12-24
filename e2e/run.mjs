@@ -4,13 +4,19 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const binary = resolve(process.env.APP ?? "src-tauri/target/debug/robz-notes");
 const shots = process.env.SHOTS;
 const home = mkdtempSync(join(tmpdir(), "robz-e2e-"));
-const env = { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true", XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache"), LC_ALL: process.env.ROBZ_TEST_LOCALE ?? "tr_TR.UTF-8" };
+// Güncelleme denetiminin baktığı sahte sürüm dosyası (yalnızca geliştirme derlemesinde kullanılabilir).
+let release = null;
+const updates = createServer((_, res) => (release ? res.end(JSON.stringify(release)) : res.writeHead(204).end())).listen(0, "127.0.0.1");
+await new Promise((r) => updates.once("listening", r));
+const env = { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true", ROBZ_NOTES_UPDATE_URL: `http://127.0.0.1:${updates.address().port}/latest.json`, XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache"), LC_ALL: process.env.ROBZ_TEST_LOCALE ?? "tr_TR.UTF-8" };
 const PORT = Number(process.env.PORT ?? 4488);
 const CTRL = "\uE009", SHIFT = "\uE008", ENTER = "\uE007", ESC = "\uE00C";
 
@@ -354,6 +360,36 @@ const appTests = {
     for (const part of ["<strong>kalin", "hunter2", "data-ink=\"red\"", "https://notesnook.com"]) assert.ok(html.includes(part), part);
     assert.equal(await js(`return document.querySelectorAll(".row").length`), 2);
   },
+  async "yeni sürüm bildirilir ve notları gösterilir"() {
+    await keys(CTRL, ",");
+    await click(".settings button", "Şimdi denetle");
+    await until("güncel", `return document.querySelector(".toast")?.innerText.includes("En yeni sürümü")`);
+    release = { version: "9.9.9", notes: "<!-- tr -->\n- **Hızlı.** Daha `hızlı` <img src=x>.\n\n<!-- en -->\n- **Fast.** English.\n<!-- end -->", platforms: { "linux-x86_64": { url: "https://ornek.com/a", signature: "x" } } };
+    await click(".settings button", "Şimdi denetle");
+    await until("yeni sürüm", `return document.querySelector(".news h1")?.textContent === "Yeni sürüm: 9.9.9"`);
+    assert.equal(await js(`return document.querySelector(".release-notes").textContent`), "Hızlı. Daha hızlı <img src=x>.");
+    assert.equal(await js(`return document.querySelectorAll(".release-notes img").length`), 0);
+    await sleep(200);
+    await shot("13-guncelleme");
+    await click(".news button", "Sonra");
+    await click(".settings button", "Kapat");
+    await until("bildirim", `return !document.querySelector(".nav-item.update").hidden`);
+  },
+  async "güncellemeden sonra yenilikler bir kez açılır"() {
+    await quit();
+    const db = new DatabaseSync(join(home, "data", "com.robz.notes", "notes.db"));
+    db.prepare("UPDATE kv SET value = '0.0.9' WHERE key = 'version'").run();
+    db.close();
+    await launch();
+    await until("yenilikler", `return document.querySelector(".news h1")?.textContent === "Yenilikler"`);
+    assert.ok(await js(`return document.querySelectorAll(".release-notes li").length > 3 && document.querySelector(".release-now")`));
+    await sleep(200);
+    await shot("14-yenilikler");
+    await quit();
+    await launch();
+    await sleep(500);
+    assert.equal(await js(`return document.querySelector(".news")`), null);
+  },
   async "dar pencere"() {
     await s("POST", "/window/rect", { width: 460, height: 620 });
     await sleep(400);
@@ -387,6 +423,7 @@ try {
   if (!closed) await quit();
 } finally {
   driver.kill();
+  updates.close();
   rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 console.log(failed ? `${failed} test kaldı` : "Hepsi geçti");

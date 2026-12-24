@@ -289,7 +289,7 @@ export function createEditor(element: HTMLElement, hooks: EditorHooks) {
         const target = event.target as HTMLElement;
         const secret = target.closest<HTMLElement>(".secret");
         if (secret && view.state.selection.empty) {
-          api.copySecret(secret.textContent ?? "").then(() => toast("Gizli metin kopyalandı"), fail);
+          api.copySecret(secret.textContent ?? "").then(() => toast(t("Gizli metin kopyalandı")), fail);
           return false;
         }
         const href = target.closest("a")?.getAttribute("href");
@@ -322,7 +322,7 @@ export function createEditor(element: HTMLElement, hooks: EditorHooks) {
       } catch {
         node = editor.schema.nodeFromJSON(EMPTY);
         editable = false;
-        toast("Bu sayfanın içeriği okunamadı. Üzerine yazılmaması için kilitlendi.");
+        toast(t("Bu sayfanın içeriği okunamadı. Üzerine yazılmaması için kilitlendi."));
       }
       editor.setEditable(editable, false);
       // Geri alma geçmişi bir önceki sayfaya uzanmasın diye durum baştan kurulur.
