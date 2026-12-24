@@ -1,0 +1,623 @@
+mod pane;
+mod shield;
+mod store;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::sync::{mpsc, Mutex, MutexGuard};
+use store::{Category, Note, Patch, Res, Store, Summary};
+use tauri::{
+    http, ipc::InvokeBody, AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, WindowEvent,
+};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
+
+const EXT: &str = "robznote";
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(rename_all = "lowercase")]
+enum Scope {
+    App,
+    Page,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase", default)]
+struct Settings {
+    theme: String,
+    shield: bool,
+    scope: Scope,
+    /// Pencere arkada kalınca notların üstünü örter.
+    curtain: bool,
+    always_on_top: bool,
+    shortcut: String,
+    text_size: u8,
+    /// 0: çöp kendiliğinden boşalmaz.
+    trash_days: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: "dark".into(),
+            shield: true,
+            scope: Scope::App,
+            curtain: matches!(shield::support(), shield::Support::Partial | shield::Support::None),
+            always_on_top: false,
+            shortcut: "Ctrl+Shift+Space".into(),
+            text_size: 17,
+            trash_days: 30,
+        }
+    }
+}
+
+impl Settings {
+    /// Gizli sayfanın içeriği ayrı bir panelde mi gösterilmeli?
+    fn uses_pane(&self, page_hidden: bool, pane_works: bool) -> bool {
+        self.shield && self.scope == Scope::Page && page_hidden && pane_works
+    }
+
+    /// Ana pencerenin tamamı gizlenmeli mi? Panelin çalıştığı yerde sayfa için gerek kalmaz.
+    fn wants_hidden(&self, page_hidden: bool, pane_works: bool) -> bool {
+        self.shield && (self.scope == Scope::App || (page_hidden && !pane_works))
+    }
+}
+
+struct App {
+    store: Mutex<Store>,
+    settings: Mutex<Settings>,
+    support: shield::Support,
+    /// Pencerenin şu an gizli olması gerekiyor mu?
+    want: Mutex<bool>,
+    /// Arayüz hazır olmadan içe aktarılan sayfalar.
+    imported: Mutex<Vec<String>>,
+    pane: Mutex<pane::Pane>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn main_window(app: &AppHandle) -> Res<WebviewWindow> {
+    app.get_webview_window("main").ok_or_else(|| "Pencere bulunamadı.".into())
+}
+
+/// Gizlemeyi ana iş parçacığında uygular ve bitmesini bekler. Yalnızca async komutlardan çağrılır.
+fn set_shield(app: &AppHandle, want: bool) -> Res<shield::Status> {
+    let state = app.state::<App>();
+    *lock(&state.want) = want;
+    let support = state.support;
+    let window = main_window(app)?;
+    let (tx, rx) = mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(shield::apply(&window, want, support));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())
+}
+
+fn reapply_shield(app: &AppHandle) {
+    let state = app.state::<App>();
+    let want = *lock(&state.want);
+    if let Ok(w) = main_window(app) {
+        shield::apply(&w, want, state.support);
+    }
+    pane::protect(app);
+}
+
+fn any_focused(app: &AppHandle) -> bool {
+    app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false))
+}
+
+fn show_window(app: &AppHandle) {
+    if let Ok(w) = main_window(app) {
+        reapply_shield(app);
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        reapply_shield(app);
+        pane::refresh(app);
+        pane::focus(app);
+    }
+}
+
+fn toggle_window(app: &AppHandle) {
+    if let Ok(w) = main_window(app) {
+        if w.is_visible().unwrap_or(false) && any_focused(app) {
+            pane::hide(app);
+            let _ = w.hide();
+        } else {
+            show_window(app);
+        }
+    }
+}
+
+fn bind_shortcut(app: &AppHandle, keys: &str) -> Res<()> {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    if keys.is_empty() {
+        return Ok(());
+    }
+    gs.on_shortcut(keys, |app, _, e| {
+        if e.state == ShortcutState::Pressed {
+            toggle_window(app);
+        }
+    })
+    .map_err(|_| format!("{keys} kullanılamıyor. Başka bir program almış olabilir, farklı bir kısayol seç."))
+}
+
+// ---- Komutlar ----
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Boot {
+    settings: Settings,
+    notes: Vec<Summary>,
+    categories: Vec<Category>,
+    last: Option<String>,
+    /// Bu sistemde gizli sayfa içeriği ayrı panelde gösterilebiliyor mu?
+    pane_works: bool,
+    os: &'static str,
+    version: &'static str,
+}
+
+#[tauri::command(async)]
+fn boot(app: State<App>) -> Res<Boot> {
+    let store = lock(&app.store);
+    let imported = std::mem::take(&mut *lock(&app.imported));
+    Ok(Boot {
+        settings: lock(&app.settings).clone(),
+        notes: store.list()?,
+        categories: store.categories()?,
+        last: imported.into_iter().next().or(store.kv_get("last")?),
+        pane_works: pane::works(app.support),
+        os: std::env::consts::OS,
+        version: env!("CARGO_PKG_VERSION"),
+    })
+}
+
+/// Arayüz ilk kez çizilince çağrılır.
+#[tauri::command(async)]
+fn ready(handle: AppHandle) -> Res<()> {
+    let h = handle.clone();
+    handle.run_on_main_thread(move || show_window(&h)).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn list_notes(app: State<App>) -> Res<Vec<Summary>> {
+    lock(&app.store).list()
+}
+
+/// Gizli bir sayfanın içeriği, pencere yayından gizlenmeden arayüze verilmez.
+#[tauri::command(async)]
+fn open_note(handle: AppHandle, app: State<App>, window: WebviewWindow, id: String) -> Res<Note> {
+    let note = lock(&app.store).get(&id)?;
+    let pane_works = pane::works(app.support);
+    let settings = lock(&app.settings).clone();
+    if settings.uses_pane(note.summary.hidden, pane_works) && window.label() != pane::LABEL {
+        return Err("Gizli sayfa yayında görünen pencerede açılamaz.".into());
+    }
+    let want = settings.wants_hidden(note.summary.hidden, pane_works);
+    if want {
+        set_shield(&handle, true)?;
+    }
+    lock(&app.store).kv_set("last", &id)?;
+    Ok(note)
+}
+
+/// Sayfa ekrana çizildikten sonra çağrılır; gerekiyorsa pencereyi yeniden görünür yapar.
+#[tauri::command(async)]
+fn settle_shield(handle: AppHandle, app: State<App>, id: Option<String>) -> Res<shield::Status> {
+    let hidden = match &id {
+        Some(id) => lock(&app.store).is_hidden(id)?,
+        None => false,
+    };
+    let want = lock(&app.settings).wants_hidden(hidden, pane::works(app.support));
+    set_shield(&handle, want)
+}
+
+#[tauri::command(async)]
+fn app_focused(handle: AppHandle) -> bool {
+    any_focused(&handle)
+}
+
+#[tauri::command(async)]
+fn focus_main(handle: AppHandle) -> Res<()> {
+    main_window(&handle)?.set_focus().map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn list_categories(app: State<App>) -> Res<Vec<Category>> {
+    lock(&app.store).categories()
+}
+
+#[tauri::command(async)]
+fn get_settings(app: State<App>) -> Settings {
+    lock(&app.settings).clone()
+}
+
+#[tauri::command(async)]
+fn create_note(app: State<App>, category: Option<String>) -> Res<Summary> {
+    lock(&app.store).create("", &json!({"type":"doc","content":[{"type":"paragraph"}]}), category)
+}
+
+#[tauri::command(async)]
+fn save_note(app: State<App>, id: String, title: String, doc: Value) -> Res<Summary> {
+    lock(&app.store).save(&id, &title, &doc)
+}
+
+#[tauri::command(async)]
+fn patch_note(app: State<App>, id: String, patch: Patch) -> Res<Summary> {
+    lock(&app.store).patch(&id, &patch)
+}
+
+#[tauri::command(async)]
+fn purge_trash(app: State<App>, id: Option<String>) -> Res<()> {
+    lock(&app.store).purge(id.as_deref())
+}
+
+#[tauri::command(async)]
+fn search_notes(app: State<App>, query: String) -> Res<Vec<String>> {
+    lock(&app.store).search(&query)
+}
+
+#[tauri::command(async)]
+fn save_category(app: State<App>, id: Option<String>, name: String, color: Option<String>) -> Res<Category> {
+    lock(&app.store).save_category(id, &name, color)
+}
+
+#[tauri::command(async)]
+fn delete_category(app: State<App>, id: String) -> Res<()> {
+    lock(&app.store).delete_category(&id)
+}
+
+#[tauri::command(async)]
+fn add_image(app: State<App>, request: tauri::ipc::Request<'_>) -> Res<String> {
+    match request.body() {
+        InvokeBody::Raw(data) => lock(&app.store).add_image(data),
+        _ => Err("Resim okunamadı.".into()),
+    }
+}
+
+#[tauri::command(async)]
+fn pick_image(handle: AppHandle, app: State<App>) -> Res<Option<String>> {
+    let window = main_window(&handle)?;
+    let picked = handle
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Resim", &["png", "jpg", "jpeg", "gif", "webp"])
+        .blocking_pick_file();
+    let Some(path) = picked else { return Ok(None) };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    let data = std::fs::read(path).map_err(|_| "Resim dosyası açılamadı.")?;
+    lock(&app.store).add_image(&data).map(Some)
+}
+
+/// `ids` boşsa tüm sayfaları yedekler. Vazgeçilirse `false` döner.
+#[tauri::command(async)]
+fn export_notes(handle: AppHandle, app: State<App>, ids: Option<Vec<String>>, name: String) -> Res<bool> {
+    let data = lock(&app.store).export(ids.as_deref())?;
+    let name: String = name
+        .chars()
+        .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { ' ' } else { c })
+        .take(80)
+        .collect();
+    let window = main_window(&handle)?;
+    let picked = handle
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Robz Notes", &[EXT])
+        .set_file_name(format!("{}.{EXT}", name.trim()))
+        .blocking_save_file();
+    let Some(path) = picked else { return Ok(false) };
+    let mut path = path.into_path().map_err(|e| e.to_string())?;
+    if path.extension().is_none() {
+        path.set_extension(EXT);
+    }
+    std::fs::write(path, data).map_err(|_| "Dosya kaydedilemedi. Başka bir klasör seç.")?;
+    Ok(true)
+}
+
+#[tauri::command(async)]
+fn import_pick(handle: AppHandle, app: State<App>) -> Res<Vec<String>> {
+    let window = main_window(&handle)?;
+    let picked = handle
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Robz Notes", &[EXT])
+        .blocking_pick_files();
+    let mut added = vec![];
+    for path in picked.unwrap_or_default() {
+        let path = path.into_path().map_err(|e| e.to_string())?;
+        let data = std::fs::read(path).map_err(|_| "Dosya açılamadı.")?;
+        added.extend(lock(&app.store).import(&data)?);
+    }
+    Ok(added)
+}
+
+#[tauri::command(async)]
+fn import_data(app: State<App>, request: tauri::ipc::Request<'_>) -> Res<Vec<String>> {
+    match request.body() {
+        InvokeBody::Raw(data) => lock(&app.store).import(data),
+        _ => Err("Dosya okunamadı.".into()),
+    }
+}
+
+#[tauri::command(async)]
+fn save_settings(handle: AppHandle, app: State<App>, settings: Settings) -> Res<()> {
+    let old = lock(&app.settings).clone();
+    if old.shortcut != settings.shortcut {
+        if let Err(e) = bind_shortcut(&handle, &settings.shortcut) {
+            let _ = bind_shortcut(&handle, &old.shortcut);
+            return Err(e);
+        }
+    }
+    if old.always_on_top != settings.always_on_top {
+        main_window(&handle)?
+            .set_always_on_top(settings.always_on_top)
+            .map_err(|e| e.to_string())?;
+    }
+    apply_theme(&handle, &settings.theme);
+    let text = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
+    lock(&app.store).kv_set("settings", &text)?;
+    *lock(&app.settings) = settings;
+    Ok(())
+}
+
+fn apply_theme(app: &AppHandle, theme: &str) {
+    let theme = match theme {
+        "light" => Some(tauri::Theme::Light),
+        "system" => None,
+        _ => Some(tauri::Theme::Dark),
+    };
+    if let Ok(w) = main_window(app) {
+        let _ = w.set_theme(theme);
+    }
+}
+
+#[tauri::command(async)]
+fn open_link(handle: AppHandle, url: String) -> Res<()> {
+    let lower = url.to_ascii_lowercase();
+    if !["http://", "https://", "mailto:"].iter().any(|p| lower.starts_with(p)) {
+        return Err("Yalnızca web ve e-posta bağlantıları açılabilir.".into());
+    }
+    handle.opener().open_url(url, None::<&str>).map_err(|_| "Bağlantı açılamadı.".into())
+}
+
+#[tauri::command(async)]
+fn open_data_folder(handle: AppHandle) -> Res<()> {
+    let dir = handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    handle
+        .opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|_| "Klasör açılamadı.".into())
+}
+
+/// Metni, pano geçmişine (Win+V) düşmeyecek şekilde kopyalar.
+#[tauri::command]
+fn copy_secret(clipboard: State<Clipboard>, text: String) -> Res<()> {
+    let mut guard = lock(&clipboard.0);
+    let set = clipboard_mut(&mut guard)?.set();
+    #[cfg(windows)]
+    let set = {
+        use arboard::SetExtWindows;
+        set.exclude_from_history().exclude_from_cloud()
+    };
+    #[cfg(target_os = "macos")]
+    let set = {
+        use arboard::SetExtApple;
+        set.exclude_from_history()
+    };
+    #[cfg(target_os = "linux")]
+    let set = {
+        use arboard::SetExtLinux;
+        set.exclude_from_history()
+    };
+    set.text(text).map_err(|_| "Kopyalanamadı.".into())
+}
+
+#[tauri::command]
+fn read_clipboard(clipboard: State<Clipboard>) -> Res<String> {
+    Ok(clipboard_mut(&mut lock(&clipboard.0))?.get_text().unwrap_or_default())
+}
+
+/// Linux'ta pano içeriği, onu koyan nesne yaşadığı sürece durur; bu yüzden saklanır.
+struct Clipboard(Mutex<Option<arboard::Clipboard>>);
+
+fn clipboard_mut(slot: &mut Option<arboard::Clipboard>) -> Res<&mut arboard::Clipboard> {
+    if slot.is_none() {
+        *slot = Some(arboard::Clipboard::new().map_err(|_| "Panoya erişilemedi.")?);
+    }
+    slot.as_mut().ok_or_else(|| "Panoya erişilemedi.".into())
+}
+
+// ---- Başlangıç ----
+
+/// Çift tıklanan .robznote dosyalarını ekler ve arayüze haber verir.
+fn import_paths(app: &AppHandle, paths: impl Iterator<Item = std::path::PathBuf>) {
+    let state = app.state::<App>();
+    for path in paths.filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXT))) {
+        let result = std::fs::read(&path)
+            .map_err(|_| "Dosya açılamadı.".to_string())
+            .and_then(|d| lock(&state.store).import(&d));
+        match result {
+            Ok(ids) => {
+                lock(&state.imported).extend(ids.clone());
+                let _ = app.emit("imported", ids);
+            }
+            Err(e) => {
+                let _ = app.emit("import-failed", e);
+            }
+        }
+    }
+}
+
+fn welcome(support: shield::Support) -> Value {
+    let intro = match support {
+        shield::Support::Full | shield::Support::Black =>
+            "Bu pencere yayında ve ekran görüntülerinde gizli başlar. Sol üstteki kapağa tıklayınca görünür olur.",
+        shield::Support::Partial | shield::Support::None =>
+            "Bu işletim sistemi pencereyi yayından tam olarak gizleyemiyor. Neler yapabileceğin Ayarlar'da yazıyor.",
+    };
+    let task = |text: &str| {
+        json!({"type":"taskItem","attrs":{"checked":false},"content":[
+            {"type":"paragraph","content":[{"type":"text","text":text}]}]})
+    };
+    json!({"type":"doc","content":[
+        {"type":"paragraph","content":[{"type":"text","text":intro}]},
+        {"type":"taskList","content":[
+            task("Ctrl+N ile yeni bir sayfa aç"),
+            task("Ctrl+P ile sayfalar arasında geç"),
+            task("Bir şifreyi seçip araç çubuğundaki göz simgesine bas, üstü örtülsün"),
+            task("Ctrl+Shift+Boşluk ile pencereyi oyundayken çağır, aynı tuşla gizle")]}]})
+}
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            let cwd = std::path::PathBuf::from(cwd);
+            import_paths(app, args.into_iter().skip(1).map(|a| cwd.join(a)));
+            show_window(app);
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_denylist(&[pane::LABEL])
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
+        .register_uri_scheme_protocol("robzimg", |ctx, req| {
+            let id = req.uri().path().trim_start_matches('/');
+            let found = ctx
+                .app_handle()
+                .try_state::<App>()
+                .and_then(|s| lock(&s.store).image(id).ok().flatten());
+            let res = http::Response::builder().header("X-Content-Type-Options", "nosniff");
+            match found {
+                Some((mime, data)) => res
+                    .header("Content-Type", mime)
+                    .header("Cache-Control", "max-age=31536000, immutable")
+                    .body(data),
+                None => res.status(404).body(vec![]),
+            }
+            .expect("yanıt başlıkları sabittir")
+        })
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let store = Store::open(&dir.join("notes.db"))?;
+            let settings: Settings = store
+                .kv_get("settings")?
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default();
+            if store.kv_get("welcomed")?.is_none() {
+                store.create("Buradan başla", &welcome(shield::support()), None)?;
+                store.kv_set("welcomed", "1")?;
+            }
+            if settings.trash_days > 0 {
+                store.purge_older_than(settings.trash_days)?;
+            }
+            store.sweep_images()?;
+
+            app.manage(Clipboard(Mutex::new(None)));
+            app.manage(App {
+                store: Mutex::new(store),
+                settings: Mutex::new(settings.clone()),
+                support: shield::support(),
+                // İlk sayfa çizilene kadar gizli kal; settle_shield gerçek durumu uygular.
+                want: Mutex::new(true),
+                imported: Mutex::default(),
+                pane: Mutex::default(),
+            });
+            let handle = app.handle();
+            reapply_shield(handle);
+            apply_theme(handle, &settings.theme);
+            if settings.always_on_top {
+                main_window(handle)?.set_always_on_top(true)?;
+            }
+            if let Err(e) = bind_shortcut(handle, &settings.shortcut) {
+                eprintln!("{e}");
+            }
+            import_paths(handle, std::env::args_os().skip(1).map(Into::into));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            let app = window.app_handle();
+            let is_main = window.label() == "main";
+            match event {
+                WindowEvent::Focused(focused) => {
+                    // Bazı sistemler gizlenip gösterilen pencerede korumayı düşürebiliyor.
+                    if *focused {
+                        reapply_shield(app);
+                    }
+                    let _ = app.emit("focus-changed", ());
+                }
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } if is_main => {
+                    pane::place(app);
+                }
+                // Panede Alt+F4 uygulamayı kapatır; kaydetme sırasını ana pencere yürütür.
+                WindowEvent::CloseRequested { api, .. } if !is_main => {
+                    api.prevent_close();
+                    if let Ok(w) = main_window(app) {
+                        let _ = w.close();
+                    }
+                }
+                WindowEvent::Destroyed if is_main => app.exit(0),
+                _ => {}
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            boot, ready, list_notes, open_note, settle_shield, create_note, save_note, patch_note,
+            purge_trash, search_notes, save_category, delete_category, add_image, pick_image,
+            export_notes, import_pick, import_data, save_settings, open_link, open_data_folder,
+            copy_secret, read_clipboard, app_focused, focus_main, list_categories, get_settings,
+            pane::pane_open, pane::pane_current, pane::pane_shown, pane::pane_close, pane::pane_rect,
+            pane::pane_suspend, pane::pane_focus
+        ])
+        .build(tauri::generate_context!())
+        .expect("Robz Notes başlatılamadı");
+
+    app.run(|_app, _event| {
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = _event {
+            import_paths(_app, urls.into_iter().filter_map(|u| u.to_file_path().ok()));
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _: RunEvent = _event;
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scope_decides_what_is_hidden() {
+        let mut s = Settings::default();
+        assert!(s.wants_hidden(false, true) && s.wants_hidden(true, true) && !s.uses_pane(true, true));
+        s.scope = Scope::Page;
+        // Panel varsa pencere yayında kalır, yalnızca gizli sayfanın içeriği panelde açılır.
+        assert!(!s.wants_hidden(true, true) && s.uses_pane(true, true) && !s.uses_pane(false, true));
+        // Panel yoksa gizli sayfada pencerenin tamamı gizlenmeye çalışılır.
+        assert!(s.wants_hidden(true, false) && !s.uses_pane(true, false) && !s.wants_hidden(false, false));
+        s.shield = false;
+        assert!(!s.wants_hidden(true, false) && !s.uses_pane(true, true));
+    }
+
+    #[test]
+    fn old_settings_files_still_load() {
+        let s: Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert_eq!(s.theme, "light");
+        assert!(s.shield);
+    }
+}
