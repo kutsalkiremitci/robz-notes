@@ -232,4 +232,23 @@ mod tests {
         assert!(fs::read(dir.join("notes.db")).unwrap() == before && !dir.join("notes.key").exists());
         fs::remove_dir_all(dir).unwrap();
     }
+
+    /// Uygulama düzgün kapanmadıysa notların çoğu ana dosyada değil, yanındaki WAL dosyasındadır.
+    #[test]
+    fn notes_left_in_the_wal_are_not_lost() {
+        let (live, dir) = (temp(), temp());
+        let db = Connection::open(live.join("notes.db")).unwrap();
+        let s = Store::open(db).unwrap();
+        let id = s.create("sondakika", &json!({"type":"doc","content":[]}), None).unwrap().id;
+        for f in ["notes.db", "notes.db-wal"] {
+            fs::copy(live.join(f), dir.join(f)).unwrap();
+        }
+        assert!(fs::metadata(dir.join("notes.db-wal")).unwrap().len() > 0);
+        let moved = Store::open(open(&dir).unwrap()).unwrap();
+        assert_eq!(moved.get(&id).unwrap().summary.title, "sondakika");
+        assert!(!leaks(&dir, "sondakika"));
+        drop((s, moved));
+        fs::remove_dir_all(live).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

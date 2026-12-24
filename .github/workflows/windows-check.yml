@@ -14,6 +14,9 @@ permissions:
 jobs:
   installer:
     runs-on: windows-latest
+    env:
+      # Git Bash'in Perl'ü OpenSSL'i MSVC ile derleyemez; Windows'ta bu yol kullanılır, diğer sistemler kendi Perl'üne bakar.
+      OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
