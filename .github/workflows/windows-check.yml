@@ -1,0 +1,37 @@
+# Kurulumu gerçek bir Windows'ta dener: sihirbazı iki dilde görüntüler, uygulamayı kurup açar ve
+# pencerenin ekran yakalamasında görünmediğini doğrular. Görüntüler çalıştırmanın dosyalarına eklenir.
+name: Windows check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/installer*", "release/*"]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npx tauri build --bundles nsis
+      - name: Kur, aç ve ekran görüntüsü al
+        shell: powershell
+        run: .github/windows-check.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-check
+          path: |
+            shots/
+            src-tauri/target/release/bundle/nsis/*.exe
