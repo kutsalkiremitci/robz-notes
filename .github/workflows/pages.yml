@@ -16,12 +16,23 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'release' }}
   cancel-in-progress: true
 
 jobs:
+  # GitHub Pages yalnızca main dalından yayın kabul eder; sürüm çıkınca site oradan yeniden üretilir.
+  surum:
+    if: ${{ github.event_name == 'release' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   yayinla:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ github.event_name != 'release' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

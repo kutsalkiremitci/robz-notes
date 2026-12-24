@@ -3,10 +3,16 @@ name: Denetim
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "site/**", "docs/**", "assets/**"]
   pull_request:
 
 permissions:
   contents: read
+
+# Art arda gönderilen değişikliklerde yalnızca sonuncusu denenir; macOS makinesi kuyruğu dolmasın.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
