@@ -3,6 +3,20 @@
 Her sürümün notları `## X.Y.Z` başlığı altında, önce Türkçe sonra İngilizce durur. Uygulamadaki yenilikler penceresi ve
 sürüm iş akışı (.github/workflows/release.yml) bu dosyayı okur; başlıkların ve `<!-- -->` satırlarının biçimini bozma.
 
+## 1.0.2
+
+<!-- date 2026-12-24 -->
+<!-- tr -->
+- **Sürükleyip bırakma.** Bir sayfayı listeden tutup kategoriye, Yıldızlılar'a, Gizli sayfalar'a veya Çöp'e bırakabilirsin. Vazgeçersen Esc'e bas.
+
+<!-- en -->
+<details><summary>English</summary>
+
+- **Drag and drop.** Drag a page from the list onto a category, Starred, Hidden pages or Trash. Press Esc to cancel.
+
+</details>
+<!-- end -->
+
 ## 1.0.1
 
 <!-- date 2026-12-24 -->
