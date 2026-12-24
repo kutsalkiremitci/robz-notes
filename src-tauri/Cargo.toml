@@ -27,6 +27,7 @@ uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
 arboard = { version = "3", default-features = false }
 sys-locale = "0.3"
+tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm"] }

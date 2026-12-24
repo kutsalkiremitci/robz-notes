@@ -13,6 +13,8 @@ interface Host {
   close: () => void;
   importFiles: () => void;
   backup: () => void;
+  checkUpdate: () => void;
+  history: () => void;
 }
 
 export function settingsPanel(host: Host): HTMLElement {
@@ -23,7 +25,7 @@ export function settingsPanel(host: Host): HTMLElement {
     draw();
   };
 
-  const toggle = (label: string, detail: string, key: "shield" | "curtain" | "alwaysOnTop") => {
+  const toggle = (label: string, detail: string, key: "shield" | "curtain" | "alwaysOnTop" | "checkUpdates") => {
     const on = host.get()[key];
     return h("div", { class: "setting" },
       h("div", { class: "grow" }, h("div", { class: "setting-name" }, label), h("p", {}, detail)),
@@ -127,11 +129,15 @@ export function settingsPanel(host: Host): HTMLElement {
         choice(t("Tema"), "", "theme", [["dark", t("Koyu")], ["light", t("Açık")], ["system", t("Sistem")]]),
         choice(t("Yazı boyutu"), "", "textSize", [[15, t("Küçük")], [17, t("Orta")], [20, t("Büyük")]])),
       section(t("Notların"),
-        h("p", { class: "note" }, t("Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, uygulama internete bir şey göndermez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir.")),
+        h("p", { class: "note" }, t("Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, notların internete gönderilmez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir.")),
         button(t("Yedek al"), t("Tüm sayfalar ve resimler tek dosyaya kaydedilir."), t("Yedek al"), host.backup),
         button(t("İçe aktar"), t("Yedeğini veya sana gönderilen .robznote dosyasını ekler."), t("Dosya seç"), host.importFiles),
         choice(t("Çöpü kendiliğinden boşalt"), "", "trashDays", [[7, t("7 gün")], [30, t("30 gün")], [0, t("Hiçbir zaman")]]),
         button(t("Veri klasörü"), t("Not veritabanının durduğu klasör."), t("Klasörü aç"), () => void api.openDataFolder().catch(fail))),
+      section(t("Güncellemeler"),
+        toggle(t("Yeni sürümleri denetle"), t("Açılışta ve günde bir kez GitHub'daki sürüm dosyasına bakılır. Notların ya da sana ait bir bilgi gönderilmez."), "checkUpdates"),
+        button(t("Güncelleme"), t("Kullandığın sürüm {0}.", host.version), t("Şimdi denetle"), host.checkUpdate),
+        button(t("Sürüm geçmişi"), t("Her sürümde neyin değiştiğini gösterir."), t("Geçmişi aç"), host.history)),
       section(t("Kısayollar"),
         h("dl", { class: "keys-list" }, ...([
           [t("Yeni sayfa"), "Ctrl+N"], [t("Sayfaya geç"), "Ctrl+P"], [t("Önceki veya sonraki sayfa"), "Alt+↑ / Alt+↓"], [t("Alt sayfa ekle"), "Ctrl+T"], [t("Alt sayfalar arasında geç"), "Ctrl+Tab"], [t("Ara"), "Ctrl+F"], [t("Tablo, başlık, liste ekle"), "/"],

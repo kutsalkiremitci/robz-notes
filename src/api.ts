@@ -61,6 +61,7 @@ export interface Settings {
   shortcut: string;
   textSize: number;
   trashDays: number;
+  checkUpdates: boolean;
 }
 
 export interface ShieldStatus {
@@ -75,8 +76,16 @@ export interface Boot {
   categories: Category[];
   last: string | null;
   paneWorks: boolean;
+  /** Güncellemeden sonraki ilk açılışta bir önceki sürüm. */
+  updatedFrom: string | null;
   os: string;
   version: string;
+}
+
+export interface UpdateInfo {
+  version: string;
+  notes: string;
+  canInstall: boolean;
 }
 
 export type Patch =
@@ -131,6 +140,8 @@ export const api = {
   paneClose: () => invoke<void>("pane_close"),
   paneRect: (rect: Rect) => invoke<void>("pane_rect", { rect }),
   paneSuspend: (on: boolean) => invoke<void>("pane_suspend", { on }),
+  checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
   readClipboard: () => invoke<string>("read_clipboard"),
 };
 
