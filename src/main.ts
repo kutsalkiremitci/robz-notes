@@ -13,8 +13,9 @@ import {
 import {
   IS_PANE, api, type Boot, type Category, type Color, type Patch, type Settings, type ShieldStatus, type Summary,
 } from "./api";
-import { closePopover, colorField, confirmBox, dialog, dot, fail, h, icon, iconButton, initTips, menu, pickColor, popover, setColor, toast, watchLayers, type Item } from "./dom";
+import { LANGUAGES, closePopover, flag, colorField, confirmBox, dialog, dot, fail, h, icon, iconButton, initTips, menu, pickColor, popover, setColor, toast, watchLayers, type Item } from "./dom";
 import { NOTE_LINK, SIZES, createEditor, type Block, type Size } from "./editor";
+import { lang, t, type Lang } from "./i18n";
 import { settingsPanel } from "./settings";
 
 type View = { kind: "all" | "starred" | "hidden" | "trash" } | { kind: "category"; id: string };
@@ -43,7 +44,7 @@ const childrenOf = (id: string) =>
   [...notes.values()].filter((n) => n.parent === id && n.trashed === null).sort((a, b) => a.position - b.position || a.created - b.created);
 const isAlive = (n: Summary) => n.trashed === null && rootOf(n).trashed === null;
 const heading = (n: Summary) =>
-  n.title.trim() || (n.hidden ? "Adsız gizli sayfa" : n.snippet.slice(0, 60)) || (n.parent ? "Adsız alt sayfa" : "Adsız sayfa");
+  n.title.trim() || (n.hidden ? t("Adsız gizli sayfa") : n.snippet.slice(0, 60)) || (n.parent ? t("Adsız alt sayfa") : t("Adsız sayfa"));
 const fullHeading = (n: Summary) => (n.parent ? `${heading(rootOf(n))} › ${heading(n)}` : heading(n));
 const rect = (e: Event) => (e.currentTarget as Element).getBoundingClientRect();
 
@@ -53,17 +54,17 @@ const dayStart = (offset = 0) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset).getTime();
 };
-const fmtTime = new Intl.DateTimeFormat("tr", { hour: "2-digit", minute: "2-digit" });
-const fmtDay = new Intl.DateTimeFormat("tr", { day: "numeric", month: "short" });
-const fmtFull = new Intl.DateTimeFormat("tr", { day: "numeric", month: "long", year: "numeric" });
+const fmtTime = new Intl.DateTimeFormat(lang === "tr" ? "tr" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+const fmtDay = new Intl.DateTimeFormat(lang === "tr" ? "tr" : "en-GB", { day: "numeric", month: "short" });
+const fmtFull = new Intl.DateTimeFormat(lang === "tr" ? "tr" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
 const shortDate = (t: number) =>
   t >= dayStart() ? fmtTime.format(t) : new Date(t).getFullYear() === new Date().getFullYear() ? fmtDay.format(t) : fmtFull.format(t);
 const group = (n: Summary) =>
-  n.pinned ? "Sabitlenenler"
-  : n.updated >= dayStart() ? "Bugün"
-  : n.updated >= dayStart(1) ? "Dün"
-  : n.updated >= dayStart(7) ? "Son 7 gün"
-  : "Daha eski";
+  n.pinned ? t("Sabitlenenler")
+  : n.updated >= dayStart() ? t("Bugün")
+  : n.updated >= dayStart(1) ? t("Dün")
+  : n.updated >= dayStart(7) ? t("Son 7 gün")
+  : t("Daha eski");
 
 // ---- İskelet ----
 
@@ -73,19 +74,21 @@ const shutter = h(
   h("span", { class: "shutter-track", "aria-hidden": "true" }, h("span", { class: "lens" }), h("span", { class: "cover" })),
   h("span", { class: "shutter-text" }, h("strong"), h("span")),
 );
-const nav = h("nav", { "aria-label": "Sayfa grupları" });
+const nav = h("nav", { "aria-label": t("Sayfa grupları") });
 const rail = h(
   "aside",
   { class: "rail" },
   shutter,
   nav,
-  h("button", { type: "button", class: "nav-item", onclick: () => openSettings() }, icon(Cog), h("span", { class: "grow" }, "Ayarlar")),
+  h("div", { class: "rail-end" },
+    h("button", { type: "button", class: "nav-item", onclick: () => openSettings() }, icon(Cog), h("span", { class: "grow" }, t("Ayarlar"))),
+    h("button", { type: "button", class: "icon-btn", "aria-label": t("Dil"), "data-tip": t("Dil"), onclick: (e: Event) => languageMenu(rect(e)) }, flag(lang))),
 );
 
 const searchInput = h("input", {
   type: "text",
-  placeholder: "Sayfalarda ara",
-  "aria-label": "Sayfalarda ara",
+  placeholder: t("Sayfalarda ara"),
+  "aria-label": t("Sayfalarda ara"),
   autocomplete: "off",
   spellcheck: "false",
   oninput: () => runSearch(),
@@ -100,22 +103,22 @@ const searchInput = h("input", {
     }
   },
 });
-const list = h("div", { class: "list", role: "listbox", "aria-label": "Sayfalar", onscroll: () => growList() });
+const list = h("div", { class: "list", role: "listbox", "aria-label": t("Sayfalar"), onscroll: () => growList() });
 const listHead = h("div", { class: "list-head" });
 const listPane = h(
   "section",
-  { class: "pane-list", "aria-label": "Sayfa listesi" },
-  h("div", { class: "search" }, icon(Search, 16), searchInput, iconButton(Plus, "Yeni sayfa (Ctrl+N)", () => newNote())),
+  { class: "pane-list", "aria-label": t("Sayfa listesi") },
+  h("div", { class: "search" }, icon(Search, 16), searchInput, iconButton(Plus, t("Yeni sayfa (Ctrl+N)"), () => newNote())),
   listHead,
   list,
 );
 
-const toolbar = h("div", { class: "toolbar", role: "toolbar", "aria-label": "Biçimlendirme" });
+const toolbar = h("div", { class: "toolbar", role: "toolbar", "aria-label": t("Biçimlendirme") });
 const titleInput = h("input", {
   class: "title",
   type: "text",
-  placeholder: "Başlık",
-  "aria-label": "Sayfa başlığı",
+  placeholder: t("Başlık"),
+  "aria-label": t("Sayfa başlığı"),
   autocomplete: "off",
   spellcheck: "false",
   oninput: () => changed(),
@@ -132,24 +135,24 @@ const body = h("div", { class: "body" });
 const linkBar = h("div", { class: "context-bar", hidden: true });
 const pageActions = h("div", { class: "page-actions" });
 const corner = h("div", { class: "corner", "aria-hidden": "true" });
-const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Alt sayfalar", hidden: true });
+const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": t("Alt sayfalar"), hidden: true });
 const paper = h("div", { class: "paper" }, titleInput, meta, body);
 const scroller = h("div", { class: "scroller", onscroll: () => toTop.classList.toggle("on", scroller.scrollTop > 500) }, paper);
-const toTop = iconButton(ArrowUp, "Yukarı çık", () => scroller.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), { class: "icon-btn to-top" });
+const toTop = iconButton(ArrowUp, t("Yukarı çık"), () => scroller.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), { class: "icon-btn to-top" });
 const emptyState = h("div", { class: "empty", hidden: true });
 const sheetPane = h(
   "main",
   { class: "sheet" },
   h("div", { class: "sheet-bar" },
-    iconButton(PanelLeft, "Listeyi aç veya kapat (Ctrl+\\)", () => toggleList(), { class: "icon-btn list-toggle" }),
+    iconButton(PanelLeft, t("Listeyi aç veya kapat (Ctrl+\\)"), () => toggleList(), { class: "icon-btn list-toggle" }),
     toolbar, pageActions),
   banner, tabs, scroller, toTop, linkBar, emptyState, corner,
 );
 const curtain = h(
   "div",
   { class: "curtain", hidden: true },
-  h("p", {}, "Notların örtülü"),
-  h("p", {}, "Görmek için pencereye tıkla."),
+  h("p", {}, t("Notların örtülü")),
+  h("p", {}, t("Görmek için pencereye tıkla.")),
 );
 
 $app.append(rail, listPane, sheetPane, curtain);
@@ -190,7 +193,7 @@ function flush(): Promise<void> {
         if (id === current) renderMeta();
       } catch (e) {
         if (id === current) dirty = true;
-        fail(`Kaydedilemedi: ${e}`);
+        fail(t("Kaydedilemedi: {0}", String(e)));
       }
     });
   }
@@ -381,16 +384,16 @@ async function reopen() {
 }
 
 function shieldText(): [string, string] {
-  if (!settings.shield) return ["Yayında görünüyor", "Gizleme kapalı"];
-  if (paneActive) return status.active ? ["Sayfa içeriği gizli", "Pencere yayında görünüyor"] : ["Sayfa açılamadı", "Gizleme uygulanamadı"];
-  if (settings.scope === "page" && !status.want) return ["Yayında görünüyor", "Bu sayfa herkese açık"];
-  const what = settings.scope === "app" ? "Tüm uygulama" : "Bu sayfa";
+  if (!settings.shield) return [t("Yayında görünüyor"), t("Gizleme kapalı")];
+  if (paneActive) return status.active ? [t("Sayfa içeriği gizli"), t("Pencere yayında görünüyor")] : [t("Sayfa açılamadı"), t("Gizleme uygulanamadı")];
+  if (settings.scope === "page" && !status.want) return [t("Yayında görünüyor"), t("Bu sayfa herkese açık")];
+  const what = settings.scope === "app" ? t("Tüm uygulama") : t("Bu sayfa");
   if (status.want && !status.active) {
-    return status.support === "none" ? ["Yayında görünüyor", "Bu sistem gizlemeyi desteklemiyor"] : ["Yayında görünüyor", "Gizleme uygulanamadı"];
+    return status.support === "none" ? [t("Yayında görünüyor"), t("Bu sistem gizlemeyi desteklemiyor")] : [t("Yayında görünüyor"), t("Gizleme uygulanamadı")];
   }
-  if (status.support === "partial") return ["Kısmen gizli", "Bazı programlar yine de görür"];
-  if (status.support === "black") return ["İçerik gizli", "Pencere siyah görünür"];
-  return ["Yayında gizli", what];
+  if (status.support === "partial") return [t("Kısmen gizli"), t("Bazı programlar yine de görür")];
+  if (status.support === "black") return [t("İçerik gizli"), t("Pencere siyah görünür")];
+  return [t("Yayında gizli"), what];
 }
 
 function renderShutter() {
@@ -463,9 +466,9 @@ function row(n: Summary, active: string | undefined) {
     },
     h("div", { class: "row-title" }, h("span", { class: "grow" }, fullHeading(n)),
       n.starred && icon(Star, 13), n.hidden && icon(EyeOff, 13)),
-    h("div", { class: "row-text" }, n.hidden ? "İçeriği listede gösterilmez" : n.quiet ? "Kısa açıklama gizli" : n.snippet || "Boş sayfa"),
+    h("div", { class: "row-text" }, n.hidden ? t("İçeriği listede gösterilmez") : n.quiet ? t("Kısa açıklama gizli") : n.snippet || t("Boş sayfa")),
     h("div", { class: "row-meta" }, h("span", {}, shortDate(n.updated)),
-      count > 0 && h("span", {}, `${count} alt sayfa`),
+      count > 0 && h("span", {}, count === 1 ? t("1 alt sayfa") : t("{0} alt sayfa", count)),
       cat && h("span", { class: "row-cat" }, dot(cat.color), h("span", { class: "ellipsis" }, cat.name))),
   );
   if (n.color) el.append(setColor(h("span", { class: "dogear" }), n.color));
@@ -473,12 +476,12 @@ function row(n: Summary, active: string | undefined) {
 }
 
 function viewName() {
-  if (hits) return "Arama sonuçları";
+  if (hits) return t("Arama sonuçları");
   if (view.kind === "category") {
     const id = view.id;
     return categories.find((c) => c.id === id)?.name ?? "";
   }
-  return { all: "Tüm sayfalar", starred: "Yıldızlılar", hidden: "Gizli sayfalar", trash: "Çöp" }[view.kind];
+  return { all: t("Tüm sayfalar"), starred: t("Yıldızlılar"), hidden: t("Gizli sayfalar"), trash: t("Çöp") }[view.kind];
 }
 
 function renderList() {
@@ -496,11 +499,11 @@ function renderList() {
     frag.append(row(n, active));
   }
   if (!items.length) {
-    const text = hits ? "Eşleşen sayfa yok. Daha kısa bir kelime dene."
-      : view.kind === "trash" ? "Çöp boş."
-      : view.kind === "starred" ? "Sık açtığın sayfaları yıldızla, burada dursun."
-      : view.kind === "hidden" ? "Bir sayfayı gizli yapmak için sayfa menüsünden “Yayında gizle”yi seç."
-      : "Burada sayfa yok. Ctrl+N ile yeni bir sayfa aç.";
+    const text = hits ? t("Eşleşen sayfa yok. Daha kısa bir kelime dene.")
+      : view.kind === "trash" ? t("Çöp boş.")
+      : view.kind === "starred" ? t("Sık açtığın sayfaları yıldızla, burada dursun.")
+      : view.kind === "hidden" ? t("Bir sayfayı gizli yapmak için sayfa menüsünden “Yayında gizle”yi seç.")
+      : t("Burada sayfa yok. Ctrl+N ile yeni bir sayfa aç.");
     frag.append(h("p", { class: "list-empty" }, text));
   }
   list.replaceChildren(frag);
@@ -511,7 +514,7 @@ function renderList() {
     h("span", { class: "count" }, String(items.length)),
   );
   if (view.kind === "trash" && !hits && items.length) {
-    listHead.append(h("button", { type: "button", class: "btn small", onclick: () => emptyTrash() }, "Çöpü boşalt"));
+    listHead.append(h("button", { type: "button", class: "btn small", onclick: () => emptyTrash() }, t("Çöpü boşalt")));
   }
 }
 
@@ -542,15 +545,15 @@ function renderNav() {
     );
   };
   nav.replaceChildren(
-    item("Tüm sayfalar", Files, { kind: "all" }, alive.length),
-    item("Yıldızlılar", Star, { kind: "starred" }, alive.filter((n) => n.starred).length),
-    item("Gizli sayfalar", EyeOff, { kind: "hidden" }, alive.filter((n) => n.hidden).length),
-    item("Çöp", Trash2, { kind: "trash" }, trashed),
-    h("div", { class: "nav-head" }, h("h2", { class: "grow" }, "Kategoriler"),
-      iconButton(Plus, "Yeni kategori", (e) => categoryForm(rect(e)))),
+    item(t("Tüm sayfalar"), Files, { kind: "all" }, alive.length),
+    item(t("Yıldızlılar"), Star, { kind: "starred" }, alive.filter((n) => n.starred).length),
+    item(t("Gizli sayfalar"), EyeOff, { kind: "hidden" }, alive.filter((n) => n.hidden).length),
+    item(t("Çöp"), Trash2, { kind: "trash" }, trashed),
+    h("div", { class: "nav-head" }, h("h2", { class: "grow" }, t("Kategoriler")),
+      iconButton(Plus, t("Yeni kategori"), (e) => categoryForm(rect(e)))),
     ...categories.map((c) => item(c.name, null, { kind: "category", id: c.id }, alive.filter((n) => n.category === c.id).length, c.color)),
   );
-  if (!categories.length) nav.append(h("p", { class: "nav-empty" }, "Oyun, iş, alışveriş gibi konular ekle."));
+  if (!categories.length) nav.append(h("p", { class: "nav-empty" }, t("Oyun, iş, alışveriş gibi konular ekle.")));
 }
 
 function go(v: View) {
@@ -591,33 +594,33 @@ function renderMeta() {
   const kids = n.trashed === null ? childrenOf(root.id) : [];
   meta.replaceChildren(
     h("button", { type: "button", class: "chip", onclick: (e: Event) => pickCategory(rect(e), root), disabled: n.trashed !== null },
-      cat ? dot(cat.color) : icon(Folder, 14), cat?.name ?? "Kategori seç"),
-    n.trashed === null && !kids.length ? h("button", { type: "button", class: "chip", onclick: () => newChild() }, icon(FilePlus2, 14), "Alt sayfa ekle") : "",
-    h("span", {}, `${fmtFull.format(n.created)} tarihinde açıldı`),
-    h("span", {}, `Son düzenleme ${shortDate(n.updated)}`),
+      cat ? dot(cat.color) : icon(Folder, 14), cat?.name ?? t("Kategori seç")),
+    n.trashed === null && !kids.length ? h("button", { type: "button", class: "chip", onclick: () => newChild() }, icon(FilePlus2, 14), t("Alt sayfa ekle")) : "",
+    h("span", {}, t("{0} tarihinde açıldı", fmtFull.format(n.created))),
+    h("span", {}, t("Son düzenleme {0}", shortDate(n.updated))),
   );
   setColor(corner, root.color);
   renderTabs(root, kids);
-  const hiddenLabel = n.hidden ? "Bu sayfayı yayında göster" : "Bu sayfayı yayında gizle";
+  const hiddenLabel = n.hidden ? t("Bu sayfayı yayında göster") : t("Bu sayfayı yayında gizle");
   const live = n.trashed === null;
   pageActions.replaceChildren(
     ...(live
       ? [
           iconButton(EyeOff, hiddenLabel, () => togglePageHidden(note()!), { "aria-pressed": String(n.hidden) }),
-          iconButton(Star, root.starred ? "Yıldızı kaldır" : "Yıldızla", () => patch(root.id, { field: "starred", value: !root.starred }), { "aria-pressed": String(root.starred) }),
-          iconButton(Pin, root.pinned ? "Sabitlemeyi kaldır" : "Başa sabitle", () => patch(root.id, { field: "pinned", value: !root.pinned }), { "aria-pressed": String(root.pinned) }),
+          iconButton(Star, root.starred ? t("Yıldızı kaldır") : t("Yıldızla"), () => patch(root.id, { field: "starred", value: !root.starred }), { "aria-pressed": String(root.starred) }),
+          iconButton(Pin, root.pinned ? t("Sabitlemeyi kaldır") : t("Başa sabitle"), () => patch(root.id, { field: "pinned", value: !root.pinned }), { "aria-pressed": String(root.pinned) }),
         ]
       : []),
-    iconButton(EllipsisVertical, "Sayfa menüsü", (e) => noteMenu(rect(e), note()!)),
+    iconButton(EllipsisVertical, t("Sayfa menüsü"), (e) => noteMenu(rect(e), note()!)),
   );
   banner.hidden = live;
   if (!live) {
     banner.replaceChildren(
       h("span", { class: "grow" }, settings.trashDays
-        ? `Bu sayfa çöpte. ${fmtDay.format(n.trashed! + settings.trashDays * 86_400_000)} tarihinden sonra silinir.`
-        : "Bu sayfa çöpte."),
-      h("button", { type: "button", class: "btn small", onclick: () => restore(n) }, "Geri al"),
-      h("button", { type: "button", class: "btn small danger", onclick: () => deleteForever(n) }, "Kalıcı sil"),
+        ? t("Bu sayfa çöpte. {0} tarihinden sonra silinir.", fmtDay.format(n.trashed! + settings.trashDays * 86_400_000))
+        : t("Bu sayfa çöpte.")),
+      h("button", { type: "button", class: "btn small", onclick: () => restore(n) }, t("Geri al")),
+      h("button", { type: "button", class: "btn small danger", onclick: () => deleteForever(n) }, t("Kalıcı sil")),
     );
   }
 }
@@ -633,7 +636,7 @@ function renderTabs(root: Summary, kids: Summary[]) {
           e.preventDefault();
           noteMenu(new DOMRect(e.clientX, e.clientY, 0, 0), x);
         } }, heading(x))),
-    iconButton(Plus, "Alt sayfa ekle (Ctrl+T)", () => newChild()),
+    iconButton(Plus, t("Alt sayfa ekle (Ctrl+T)"), () => newChild()),
   );
   tabs.scrollLeft = left;
   tabs.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -651,12 +654,12 @@ function render() {
   }
   if (paneActive) {
     banner.hidden = true;
-    emptyState.replaceChildren(icon(EyeOff, 28), h("p", {}, "Bu sayfa yayında gizli."));
+    emptyState.replaceChildren(icon(EyeOff, 28), h("p", {}, t("Bu sayfa yayında gizli.")));
   } else if (!n) {
     banner.hidden = true;
     emptyState.replaceChildren(
-      h("p", {}, "Açık sayfa yok."),
-      h("button", { type: "button", class: "btn", onclick: () => newNote() }, "Yeni sayfa"),
+      h("p", {}, t("Açık sayfa yok.")),
+      h("button", { type: "button", class: "btn", onclick: () => newNote() }, t("Yeni sayfa")),
     );
   }
   renderNav();
@@ -687,7 +690,7 @@ async function trash(n: Summary): Promise<void> {
   const wasOpen = open && (open.id === n.id || open.parent === n.id);
   await patch(n.id, { field: "trashed", value: true });
   if (wasOpen) await (next ? openNote(next.id) : closeNote());
-  toast("Çöpe taşındı", { label: "Geri al", run: () => void restore(n) });
+  toast("Çöpe taşındı", { label: t("Geri al"), run: () => void restore(n) });
 }
 
 async function restore(n: Summary): Promise<void> {
@@ -700,13 +703,13 @@ async function restore(n: Summary): Promise<void> {
 
 async function deleteForever(n: Summary): Promise<void> {
   if (IS_PANE) return askMain("delete", n.id);
-  if (!(await confirmBox("Bu sayfa kalıcı silinsin mi?", `“${fullHeading(n)}”${n.parent ? "" : ", varsa alt sayfalarıyla birlikte,"} geri getirilemez.`, "Kalıcı sil"))) return;
+  if (!(await confirmBox("Bu sayfa kalıcı silinsin mi?", t(n.parent ? "“{0}” geri getirilemez." : "“{0}”, varsa alt sayfalarıyla birlikte, geri getirilemez.", fullHeading(n)), "Kalıcı sil"))) return;
   await purge(n.id);
 }
 
 async function emptyTrash() {
   const count = [...notes.values()].filter((n) => n.trashed !== null).length;
-  if (await confirmBox("Çöp boşaltılsın mı?", `${count} sayfa kalıcı silinir ve geri getirilemez.`, "Çöpü boşalt")) await purge(null);
+  if (await confirmBox(t("Çöp boşaltılsın mı?"), t("{0} sayfa kalıcı silinir ve geri getirilemez.", count), t("Çöpü boşalt"))) await purge(null);
 }
 
 async function purge(id: string | null) {
@@ -723,33 +726,33 @@ async function purge(id: string | null) {
 function noteMenu(at: DOMRect, n: Summary) {
   if (n.trashed !== null) {
     menu(at, [
-      { label: "Geri al", icon: RotateCcw, run: () => restore(n) },
-      { label: "Kalıcı sil", icon: Trash2, danger: true, run: () => deleteForever(n) },
+      { label: t("Geri al"), icon: RotateCcw, run: () => restore(n) },
+      { label: t("Kalıcı sil"), icon: Trash2, danger: true, run: () => deleteForever(n) },
     ]);
     return;
   }
   if (n.parent) {
     menu(at, [
-      { label: "Sola taşı", icon: ArrowLeft, run: () => changeChild(() => api.moveChild(n.id, false)) },
-      { label: "Sağa taşı", icon: ArrowRight, run: () => changeChild(() => api.moveChild(n.id, true)) },
-      { label: "Ayrı sayfa yap", icon: SquareArrowOutUpRight, run: () => changeChild(() => api.detachChild(n.id)) },
-      { label: "Paylaş", icon: Share2, run: () => share(n) },
+      { label: t("Sola taşı"), icon: ArrowLeft, run: () => changeChild(() => api.moveChild(n.id, false)) },
+      { label: t("Sağa taşı"), icon: ArrowRight, run: () => changeChild(() => api.moveChild(n.id, true)) },
+      { label: t("Ayrı sayfa yap"), icon: SquareArrowOutUpRight, run: () => changeChild(() => api.detachChild(n.id)) },
+      { label: t("Paylaş"), icon: Share2, run: () => share(n) },
       null,
-      { label: "Alt sayfayı çöpe taşı", icon: Trash2, danger: true, run: () => trash(n) },
+      { label: t("Alt sayfayı çöpe taşı"), icon: Trash2, danger: true, run: () => trash(n) },
     ]);
     return;
   }
   menu(at, [
-    { label: n.hidden ? "Yayında göster" : "Yayında gizle", icon: EyeOff, run: () => togglePageHidden(n) },
-    { label: n.quiet ? "Kısa açıklamayı göster" : "Kısa açıklamayı gizle", icon: MessageSquareOff, run: () => patch(n.id, { field: "quiet", value: !n.quiet }) },
-    { label: n.starred ? "Yıldızı kaldır" : "Yıldızla", icon: Star, run: () => patch(n.id, { field: "starred", value: !n.starred }) },
-    { label: n.pinned ? "Sabitlemeyi kaldır" : "Başa sabitle", icon: Pin, run: () => patch(n.id, { field: "pinned", value: !n.pinned }) },
+    { label: n.hidden ? t("Yayında göster") : t("Yayında gizle"), icon: EyeOff, run: () => togglePageHidden(n) },
+    { label: n.quiet ? t("Kısa açıklamayı göster") : t("Kısa açıklamayı gizle"), icon: MessageSquareOff, run: () => patch(n.id, { field: "quiet", value: !n.quiet }) },
+    { label: n.starred ? t("Yıldızı kaldır") : t("Yıldızla"), icon: Star, run: () => patch(n.id, { field: "starred", value: !n.starred }) },
+    { label: n.pinned ? t("Sabitlemeyi kaldır") : t("Başa sabitle"), icon: Pin, run: () => patch(n.id, { field: "pinned", value: !n.pinned }) },
     null,
-    { label: "Sayfa rengi", icon: Baseline, run: () => pickColor(at, n.color, (c) => patch(n.id, { field: "color", value: c })) },
-    { label: "Kategori", icon: Tag, run: () => pickCategory(at, n) },
+    { label: t("Sayfa rengi"), icon: Baseline, run: () => pickColor(at, n.color, (c) => patch(n.id, { field: "color", value: c })) },
+    { label: t("Kategori"), icon: Tag, run: () => pickCategory(at, n) },
     null,
-    { label: "Paylaş", icon: Share2, run: () => share(n) },
-    { label: "Çöpe taşı", icon: Trash2, danger: true, run: () => trash(n) },
+    { label: t("Paylaş"), icon: Share2, run: () => share(n) },
+    { label: t("Çöpe taşı"), icon: Trash2, danger: true, run: () => trash(n) },
   ]);
 }
 
@@ -759,17 +762,17 @@ function pickCategory(at: DOMRect, n: Summary) {
       label: c.name, swatch: c.color, checked: c.id === n.category,
       run: () => patch(n.id, { field: "category", value: c.id }),
     })),
-    ...(n.category ? [{ label: "Kategoriden çıkar", icon: X, run: () => patch(n.id, { field: "category", value: null }) }] : []),
+    ...(n.category ? [{ label: t("Kategoriden çıkar"), icon: X, run: () => patch(n.id, { field: "category", value: null }) }] : []),
     ...(categories.length ? [null] : []),
-    { label: "Yeni kategori", icon: Plus, run: () => categoryForm(at, undefined, (c) => patch(n.id, { field: "category", value: c.id })) },
+    { label: t("Yeni kategori"), icon: Plus, run: () => categoryForm(at, undefined, (c) => patch(n.id, { field: "category", value: c.id })) },
   ]);
 }
 
 function categoryMenu(at: DOMRect, c: Category) {
   menu(at, [
-    { label: "Adını ve rengini değiştir", icon: Tag, run: () => categoryForm(at, c) },
-    { label: "Kategoriyi sil", icon: Trash2, danger: true, run: async () => {
-      if (!(await confirmBox(`“${c.name}” kategorisi silinsin mi?`, "İçindeki sayfalar silinmez, kategorisiz kalır.", "Kategoriyi sil"))) return;
+    { label: t("Adını ve rengini değiştir"), icon: Tag, run: () => categoryForm(at, c) },
+    { label: t("Kategoriyi sil"), icon: Trash2, danger: true, run: async () => {
+      if (!(await confirmBox(t("“{0}” kategorisi silinsin mi?", c.name), t("İçindeki sayfalar silinmez, kategorisiz kalır."), t("Kategoriyi sil")))) return;
       try {
         await api.deleteCategory(c.id);
         categories = categories.filter((x) => x.id !== c.id);
@@ -786,7 +789,7 @@ function categoryMenu(at: DOMRect, c: Category) {
 
 function categoryForm(at: DOMRect, c?: Category, done?: (c: Category) => void) {
   let color: Color | null = c?.color ?? null;
-  const name = h("input", { type: "text", class: "field", placeholder: "Kategori adı", "aria-label": "Kategori adı", autocomplete: "off", maxlength: 40 });
+  const name = h("input", { type: "text", class: "field", placeholder: t("Kategori adı"), "aria-label": t("Kategori adı"), autocomplete: "off", maxlength: 40 });
   name.value = c?.name ?? "";
   const swatches = colorField(color, (x) => (color = x), true);
   popover(at, h("form", {
@@ -804,7 +807,7 @@ function categoryForm(at: DOMRect, c?: Category, done?: (c: Category) => void) {
         fail(err);
       }
     },
-  }, name, swatches, h("button", { type: "submit", class: "btn primary" }, c ? "Kaydet" : "Kategori ekle")));
+  }, name, swatches, h("button", { type: "submit", class: "btn primary" }, c ? t("Kaydet") : t("Kategori ekle"))));
   name.focus();
 }
 
@@ -818,31 +821,31 @@ async function share(n: Summary) {
   const hasSecret = JSON.stringify(ed.getJSON()).includes('"type":"secret"');
   const dlg = dialog(
     h("div", { class: "ask" },
-      h("h2", {}, "Sayfayı paylaş"),
+      h("h2", {}, t("Sayfayı paylaş")),
       h("p", {}, childrenOf(n.id).length
-        ? "Dosyayı alan kişi Robz Notes'ta açınca sayfa, alt sayfaları ve resimleriyle birlikte kendi notlarına eklenir."
-        : "Dosyayı alan kişi Robz Notes'ta açınca sayfa, resimleriyle birlikte kendi notlarına eklenir."),
-      hasSecret && h("p", { class: "warn" }, "Bu sayfada örtülü metin var. Paylaştığın kişi onu açıkça görebilir."),
+        ? t("Dosyayı alan kişi Robz Notes'ta açınca sayfa, alt sayfaları ve resimleriyle birlikte kendi notlarına eklenir.")
+        : t("Dosyayı alan kişi Robz Notes'ta açınca sayfa, resimleriyle birlikte kendi notlarına eklenir.")),
+      hasSecret && h("p", { class: "warn" }, t("Bu sayfada örtülü metin var. Paylaştığın kişi onu açıkça görebilir.")),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: async () => {
           dlg.close();
           const text = `${titleInput.value}\n\n${ed.getText({ blockSeparator: "\n" })}`.trim();
           await navigator.clipboard.writeText(text).then(() => toast("Metin kopyalandı"), fail);
-        } }, "Metni kopyala"),
+        } }, t("Metni kopyala")),
         h("button", { type: "button", class: "btn", onclick: async () => {
           dlg.close();
           const text = `${titleInput.value ? `# ${titleInput.value}\n\n` : ""}${ed.getMarkdown()}`;
           await navigator.clipboard.writeText(text).then(() => toast("Markdown kopyalandı"), fail);
-        } }, "Markdown kopyala"),
+        } }, t("Markdown kopyala")),
         h("button", { type: "button", class: "btn primary", onclick: async () => {
           dlg.close();
           try {
-            if (await api.exportNotes([n.id], n.title.trim() || "Sayfa")) toast("Dosya kaydedildi");
+            if (await api.exportNotes([n.id], n.title.trim() || t("Sayfa"))) toast("Dosya kaydedildi");
           } catch (e) {
             fail(e);
           }
-        } }, "Dosya olarak kaydet"))),
-    "Sayfayı paylaş",
+        } }, t("Dosya olarak kaydet")))),
+    t("Sayfayı paylaş"),
   );
 }
 
@@ -855,7 +858,7 @@ async function afterImport(ids: string[]) {
   view = { kind: "all" };
   clearSearch();
   await openNote(ids[0]);
-  toast(ids.length === 1 ? "Sayfa eklendi" : `${ids.length} sayfa eklendi`);
+  toast(ids.length === 1 ? t("Sayfa eklendi") : t("{0} sayfa eklendi", ids.length));
 }
 
 const importFile = (file: File) => api.importData(file).then(afterImport, fail);
@@ -876,7 +879,7 @@ const linkTitle = (href: string) => {
 
 function linkForm(at: DOMRect) {
   const selected = !ed.state.selection.empty || ed.isActive("link");
-  const input = h("input", { type: "text", class: "field", placeholder: "Adres yaz veya sayfa ara", "aria-label": "Bağlantı adresi veya sayfa adı", autocomplete: "off", spellcheck: "false" });
+  const input = h("input", { type: "text", class: "field", placeholder: t("Adres yaz veya sayfa ara"), "aria-label": t("Bağlantı adresi veya sayfa adı"), autocomplete: "off", spellcheck: "false" });
   const options = h("div", { class: "options" });
   const old = ed.getAttributes("link").href as string | undefined;
   if (old && !old.startsWith(NOTE_LINK)) input.value = old;
@@ -900,7 +903,7 @@ function linkForm(at: DOMRect) {
       ...(url ? [h("button", { type: "button", onclick: () => apply(url, v) }, icon(ExternalLink, 16), h("span", { class: "grow" }, url))] : []),
       ...pages.map((n) => h("button", { type: "button", onclick: () => apply(NOTE_LINK + n.id, heading(n)) }, icon(Files, 16), h("span", { class: "grow" }, fullHeading(n)))),
     );
-    if (!options.children.length) options.append(h("p", {}, "Adres ornek.com gibi yazılmalı."));
+    if (!options.children.length) options.append(h("p", {}, t("Adres ornek.com gibi yazılmalı.")));
   };
   input.addEventListener("input", draw);
   draw();
@@ -916,19 +919,19 @@ function renderContextBar() {
   if (live && ed.isActive("image")) {
     const width = ed.getAttributes("image").width;
     linkBar.replaceChildren(
-      h("span", {}, "Resim genişliği"),
+      h("span", {}, t("Resim genişliği")),
       ...[25, 50, 75, 100].map((w) =>
-        h("button", { type: "button", class: "btn small", "aria-pressed": String(w === width), onclick: () => sheet.chain().updateAttributes("image", { width: w }).run() }, `%${w}`)),
-      iconButton(Trash2, "Resmi kaldır", () => sheet.chain().deleteSelection().run()),
+        h("button", { type: "button", class: "btn small", "aria-pressed": String(w === width), onclick: () => sheet.chain().updateAttributes("image", { width: w }).run() }, lang === "tr" ? `%${w}` : `${w}%`)),
+      iconButton(Trash2, t("Resmi kaldır"), () => sheet.chain().deleteSelection().run()),
     );
     linkBar.hidden = false;
   } else if (live && ed.isActive("link")) {
     const href = ed.getAttributes("link").href as string;
     linkBar.replaceChildren(
       h("span", { class: "grow ellipsis" }, linkTitle(href)),
-      h("button", { type: "button", class: "btn small", onclick: () => followLink(href) }, "Aç"),
-      h("button", { type: "button", class: "btn small", onclick: (e: Event) => linkForm(rect(e)) }, "Değiştir"),
-      iconButton(Unlink, "Bağlantıyı kaldır", () => sheet.chain().extendMarkRange("link").unsetLink().run()),
+      h("button", { type: "button", class: "btn small", onclick: () => followLink(href) }, t("Aç")),
+      h("button", { type: "button", class: "btn small", onclick: (e: Event) => linkForm(rect(e)) }, t("Değiştir")),
+      iconButton(Unlink, t("Bağlantıyı kaldır"), () => sheet.chain().extendMarkRange("link").unsetLink().run()),
     );
     linkBar.hidden = false;
   } else if (live && ed.isActive("table")) {
@@ -939,7 +942,7 @@ function renderContextBar() {
       act("Satırı sil", () => sheet.chain().deleteRow().run()),
       act("Sütunu sil", () => sheet.chain().deleteColumn().run()),
       act("Başlık satırı", () => sheet.chain().toggleHeaderRow().run()),
-      iconButton(Trash2, "Tabloyu kaldır", () => sheet.chain().deleteTable().run()),
+      iconButton(Trash2, t("Tabloyu kaldır"), () => sheet.chain().deleteTable().run()),
     );
     linkBar.hidden = false;
   } else linkBar.hidden = true;
@@ -952,11 +955,11 @@ interface Tool { icon: IconNode; label: string; run: (e: MouseEvent) => void; on
 const block = (e: MouseEvent) => {
   const c = () => sheet.chain();
   menu(rect(e), [
-    { label: "Metin", icon: Pilcrow, checked: ed.isActive("paragraph"), run: () => c().setParagraph().run() },
-    { label: "Büyük başlık", icon: Heading1, checked: ed.isActive("heading", { level: 1 }), run: () => c().setHeading({ level: 1 }).run() },
-    { label: "Orta başlık", icon: Heading2, checked: ed.isActive("heading", { level: 2 }), run: () => c().setHeading({ level: 2 }).run() },
-    { label: "Küçük başlık", icon: Heading3, checked: ed.isActive("heading", { level: 3 }), run: () => c().setHeading({ level: 3 }).run() },
-    { label: "Alıntı", icon: Quote, checked: ed.isActive("blockquote"), run: () => c().toggleBlockquote().run() },
+    { label: t("Metin"), icon: Pilcrow, checked: ed.isActive("paragraph"), run: () => c().setParagraph().run() },
+    { label: t("Büyük başlık"), icon: Heading1, checked: ed.isActive("heading", { level: 1 }), run: () => c().setHeading({ level: 1 }).run() },
+    { label: t("Orta başlık"), icon: Heading2, checked: ed.isActive("heading", { level: 2 }), run: () => c().setHeading({ level: 2 }).run() },
+    { label: t("Küçük başlık"), icon: Heading3, checked: ed.isActive("heading", { level: 3 }), run: () => c().setHeading({ level: 3 }).run() },
+    { label: t("Alıntı"), icon: Quote, checked: ed.isActive("blockquote"), run: () => c().toggleBlockquote().run() },
   ]);
 };
 const align = (name: string, ic: IconNode, value: string): Tool => ({
@@ -970,72 +973,72 @@ const addImage = () => api.pickImage().then((asset) => {
 
 /** "Ekle" menüsü ve "/" menüsü aynı listeyi kullanır. */
 const blocks: Block[] = [
-  { label: "Büyük başlık", icon: Heading1, words: "h1", run: () => sheet.chain().setHeading({ level: 1 }).run() },
-  { label: "Orta başlık", icon: Heading2, words: "h2", run: () => sheet.chain().setHeading({ level: 2 }).run() },
-  { label: "Küçük başlık", icon: Heading3, words: "h3", run: () => sheet.chain().setHeading({ level: 3 }).run() },
-  { label: "Yapılacaklar listesi", icon: ListChecks, words: "todo görev", run: () => sheet.chain().toggleTaskList().run() },
-  { label: "Madde listesi", icon: List, run: () => sheet.chain().toggleBulletList().run() },
-  { label: "Numaralı liste", icon: ListOrdered, run: () => sheet.chain().toggleOrderedList().run() },
-  { label: "Tablo", icon: Table, words: "table", run: () => sheet.chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { label: "Açılır bölüm", icon: ListCollapse, words: "gizle details", run: () => sheet.chain().setDetails().run() },
-  { label: "Alıntı", icon: Quote, run: () => sheet.chain().toggleBlockquote().run() },
-  { label: "Kod bloğu", icon: SquareCode, words: "code", run: () => sheet.chain().toggleCodeBlock().run() },
-  { label: "Ayırıcı çizgi", icon: Minus, run: () => sheet.chain().setHorizontalRule().run() },
-  { label: "Resim", icon: ImagePlus, run: addImage },
-  { label: "Bugünün tarihi", icon: CalendarPlus, run: today },
-  { label: "Alt sayfa", icon: FilePlus2, run: () => void newChild() },
+  { label: t("Büyük başlık"), icon: Heading1, words: "h1 heading başlık", run: () => sheet.chain().setHeading({ level: 1 }).run() },
+  { label: t("Orta başlık"), icon: Heading2, words: "h2 heading başlık", run: () => sheet.chain().setHeading({ level: 2 }).run() },
+  { label: t("Küçük başlık"), icon: Heading3, words: "h3 heading başlık", run: () => sheet.chain().setHeading({ level: 3 }).run() },
+  { label: t("Yapılacaklar listesi"), icon: ListChecks, words: "todo task görev", run: () => sheet.chain().toggleTaskList().run() },
+  { label: t("Madde listesi"), icon: List, run: () => sheet.chain().toggleBulletList().run() },
+  { label: t("Numaralı liste"), icon: ListOrdered, run: () => sheet.chain().toggleOrderedList().run() },
+  { label: t("Tablo"), icon: Table, words: "table tablo", run: () => sheet.chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { label: t("Açılır bölüm"), icon: ListCollapse, words: "gizle details toggle", run: () => sheet.chain().setDetails().run() },
+  { label: t("Alıntı"), icon: Quote, run: () => sheet.chain().toggleBlockquote().run() },
+  { label: t("Kod bloğu"), icon: SquareCode, words: "code kod", run: () => sheet.chain().toggleCodeBlock().run() },
+  { label: t("Ayırıcı çizgi"), icon: Minus, run: () => sheet.chain().setHorizontalRule().run() },
+  { label: t("Resim"), icon: ImagePlus, run: addImage },
+  { label: t("Bugünün tarihi"), icon: CalendarPlus, run: today },
+  { label: t("Alt sayfa"), icon: FilePlus2, run: () => void newChild() },
 ];
 
 const sizeMenu = (e: MouseEvent) => {
   const now = ed.getAttributes("size").size as Size | undefined;
   menu(rect(e), [
-    { label: "Normal", checked: !now, run: () => sheet.chain().setSize(null).run() },
+    { label: t("Normal"), checked: !now, run: () => sheet.chain().setSize(null).run() },
     ...(Object.keys(SIZES) as Size[]).map((s) => ({ label: SIZES[s], checked: s === now, run: () => sheet.chain().setSize(s).run() })),
   ]);
 };
 const moreFormats = (e: MouseEvent) =>
   menu(rect(e), [
-    { label: "Üst simge", icon: Superscript, checked: ed.isActive("superscript"), run: () => sheet.chain().toggleSuperscript().run() },
-    { label: "Alt simge", icon: Subscript, checked: ed.isActive("subscript"), run: () => sheet.chain().toggleSubscript().run() },
-    { label: "Kod", icon: Code, checked: ed.isActive("code"), run: () => sheet.chain().toggleCode().run() },
+    { label: t("Üst simge"), icon: Superscript, checked: ed.isActive("superscript"), run: () => sheet.chain().toggleSuperscript().run() },
+    { label: t("Alt simge"), icon: Subscript, checked: ed.isActive("subscript"), run: () => sheet.chain().toggleSubscript().run() },
+    { label: t("Kod"), icon: Code, checked: ed.isActive("code"), run: () => sheet.chain().toggleCode().run() },
     null,
-    { label: "Biçimi temizle", icon: RemoveFormatting, run: () => sheet.chain().unsetAllMarks().clearNodes().run() },
+    { label: t("Biçimi temizle"), icon: RemoveFormatting, run: () => sheet.chain().unsetAllMarks().clearNodes().run() },
   ]);
 
 const tools: Tool[][] = [
   [
-    { icon: Undo2, label: "Geri al (Ctrl+Z)", off: () => !ed.can().undo(), run: () => sheet.chain().undo().run() },
-    { icon: Redo2, label: "Yinele (Ctrl+Y)", off: () => !ed.can().redo(), run: () => sheet.chain().redo().run() },
+    { icon: Undo2, label: t("Geri al (Ctrl+Z)"), off: () => !ed.can().undo(), run: () => sheet.chain().undo().run() },
+    { icon: Redo2, label: t("Yinele (Ctrl+Y)"), off: () => !ed.can().redo(), run: () => sheet.chain().redo().run() },
   ],
   [
-    { icon: Pilcrow, label: "Metin türü", caret: true, on: () => ed.isActive("heading") || ed.isActive("blockquote"), run: block },
-    { icon: ALargeSmall, label: "Yazı boyutu", caret: true, on: () => ed.isActive("size"), run: sizeMenu },
-    { icon: Bold, label: "Kalın (Ctrl+B)", on: () => ed.isActive("bold"), run: () => sheet.chain().toggleBold().run() },
-    { icon: Italic, label: "İtalik (Ctrl+I)", on: () => ed.isActive("italic"), run: () => sheet.chain().toggleItalic().run() },
-    { icon: Underline, label: "Altı çizili (Ctrl+U)", on: () => ed.isActive("underline"), run: () => sheet.chain().toggleUnderline().run() },
-    { icon: Strikethrough, label: "Üstü çizili", on: () => ed.isActive("strike"), run: () => sheet.chain().toggleStrike().run() },
-    { icon: Baseline, label: "Yazı rengi", caret: true, on: () => ed.isActive("ink"), run: (e) =>
+    { icon: Pilcrow, label: t("Metin türü"), caret: true, on: () => ed.isActive("heading") || ed.isActive("blockquote"), run: block },
+    { icon: ALargeSmall, label: t("Yazı boyutu"), caret: true, on: () => ed.isActive("size"), run: sizeMenu },
+    { icon: Bold, label: t("Kalın (Ctrl+B)"), on: () => ed.isActive("bold"), run: () => sheet.chain().toggleBold().run() },
+    { icon: Italic, label: t("İtalik (Ctrl+I)"), on: () => ed.isActive("italic"), run: () => sheet.chain().toggleItalic().run() },
+    { icon: Underline, label: t("Altı çizili (Ctrl+U)"), on: () => ed.isActive("underline"), run: () => sheet.chain().toggleUnderline().run() },
+    { icon: Strikethrough, label: t("Üstü çizili"), on: () => ed.isActive("strike"), run: () => sheet.chain().toggleStrike().run() },
+    { icon: Baseline, label: t("Yazı rengi"), caret: true, on: () => ed.isActive("ink"), run: (e) =>
       pickColor(rect(e), ed.getAttributes("ink").color ?? null, (c) => sheet.chain().setInk(c).run()) },
-    { icon: Highlighter, label: "Vurgulama rengi", caret: true, on: () => ed.isActive("marker"), run: (e) =>
+    { icon: Highlighter, label: t("Vurgulama rengi"), caret: true, on: () => ed.isActive("marker"), run: (e) =>
       pickColor(rect(e), ed.getAttributes("marker").color ?? null, (c) => sheet.chain().setMarker(c).run()) },
-    { icon: RemoveFormatting, label: "Diğer biçimler", caret: true, on: () => ed.isActive("superscript") || ed.isActive("subscript") || ed.isActive("code"), run: moreFormats },
+    { icon: RemoveFormatting, label: t("Diğer biçimler"), caret: true, on: () => ed.isActive("superscript") || ed.isActive("subscript") || ed.isActive("code"), run: moreFormats },
   ],
   [
-    align("Sola hizala", AlignLeft, "left"),
-    align("Ortala", AlignCenter, "center"),
-    align("Sağa hizala", AlignRight, "right"),
-    align("İki yana yasla", AlignJustify, "justify"),
+    align(t("Sola hizala"), AlignLeft, "left"),
+    align(t("Ortala"), AlignCenter, "center"),
+    align(t("Sağa hizala"), AlignRight, "right"),
+    align(t("İki yana yasla"), AlignJustify, "justify"),
   ],
   [
-    { icon: List, label: "Madde listesi", on: () => ed.isActive("bulletList"), run: () => sheet.chain().toggleBulletList().run() },
-    { icon: ListOrdered, label: "Numaralı liste", on: () => ed.isActive("orderedList"), run: () => sheet.chain().toggleOrderedList().run() },
-    { icon: ListChecks, label: "Yapılacaklar listesi", on: () => ed.isActive("taskList"), run: () => sheet.chain().toggleTaskList().run() },
+    { icon: List, label: t("Madde listesi"), on: () => ed.isActive("bulletList"), run: () => sheet.chain().toggleBulletList().run() },
+    { icon: ListOrdered, label: t("Numaralı liste"), on: () => ed.isActive("orderedList"), run: () => sheet.chain().toggleOrderedList().run() },
+    { icon: ListChecks, label: t("Yapılacaklar listesi"), on: () => ed.isActive("taskList"), run: () => sheet.chain().toggleTaskList().run() },
   ],
   [
-    { icon: Link, label: "Bağlantı (Ctrl+K)", on: () => ed.isActive("link"), run: (e) => linkForm(rect(e)) },
-    { icon: ImagePlus, label: "Resim ekle", run: addImage },
-    { icon: Plus, label: "Ekle (/)", caret: true, run: (e) => menu(rect(e), blocks) },
-    { icon: EyeOff, label: "Seçili metni ört", on: () => ed.isActive("secret"), run: () => {
+    { icon: Link, label: t("Bağlantı (Ctrl+K)"), on: () => ed.isActive("link"), run: (e) => linkForm(rect(e)) },
+    { icon: ImagePlus, label: t("Resim ekle"), run: addImage },
+    { icon: Plus, label: t("Ekle (/)"), caret: true, run: (e) => menu(rect(e), blocks) },
+    { icon: EyeOff, label: t("Seçili metni ört"), on: () => ed.isActive("secret"), run: () => {
       if (ed.state.selection.empty && !ed.isActive("secret")) toast("Önce örtmek istediğin metni seç.");
       else if (ed.state.selection.empty) sheet.chain().extendMarkRange("secret").toggleSecret().run();
       else sheet.chain().toggleSecret().run();
@@ -1070,7 +1073,7 @@ function renderToolbar() {
 // ---- Hızlı geçiş ----
 
 function switcher() {
-  const input = h("input", { type: "text", class: "field big", placeholder: "Hangi sayfaya geçmek istiyorsun?", "aria-label": "Sayfa adı", autocomplete: "off", spellcheck: "false" });
+  const input = h("input", { type: "text", class: "field big", placeholder: t("Hangi sayfaya geçmek istiyorsun?"), "aria-label": t("Sayfa adı"), autocomplete: "off", spellcheck: "false" });
   const options = h("div", { class: "options" });
   let sel = 0;
   let found: Summary[] = [];
@@ -1087,7 +1090,7 @@ function switcher() {
           dot(rootOf(n).color), h("span", { class: "grow" }, fullHeading(n)), cat && h("span", { class: "muted" }, cat.name));
       }),
     );
-    if (!found.length) options.append(h("p", {}, "Eşleşen sayfa yok."));
+    if (!found.length) options.append(h("p", {}, t("Eşleşen sayfa yok.")));
     options.children[sel]?.scrollIntoView({ block: "nearest" });
   };
   let seq = 0;
@@ -1117,7 +1120,7 @@ function switcher() {
       pick(found[sel]);
     }
   });
-  const dlg = dialog(h("div", { class: "switcher" }, input, options), "Sayfaya geç");
+  const dlg = dialog(h("div", { class: "switcher" }, input, options), t("Sayfaya geç"));
   void flush().then(refresh);
 }
 
@@ -1156,6 +1159,20 @@ async function updateSettings(change: Partial<Settings>) {
   }
 }
 
+const languageMenu = (at: DOMRect) =>
+  menu(at, (Object.keys(LANGUAGES) as Lang[]).map((code) => ({ label: LANGUAGES[code], flag: code, checked: code === lang, run: () => void setLanguage(code) })));
+
+/** Metinler çizilirken seçildiği için dil değişince iki pencere de yeniden yüklenir. */
+async function setLanguage(language: Settings["language"]) {
+  await flush();
+  if (dirty || !(await updateSettings({ language }))) return;
+  if ((await api.language()) === lang) return panel?.open ? (panel.close(), openSettings()) : undefined;
+  if (paneActive) await flushPane();
+  await emitTo("pane", "language-changed");
+  if (panel?.open) sessionStorage.setItem("settings", "1");
+  location.reload();
+}
+
 let panel: HTMLDialogElement | null = null;
 function openSettings() {
   if (panel?.open) return;
@@ -1166,6 +1183,7 @@ function openSettings() {
       os: boot.os,
       version: boot.version,
       update: updateSettings,
+      setLanguage: (language) => void setLanguage(language),
       close: () => panel?.close(),
       importFiles: () => {
         panel?.close();
@@ -1174,10 +1192,10 @@ function openSettings() {
       backup: async () => {
         await flush();
         const day = new Date().toLocaleDateString("sv");
-        api.exportNotes(null, `Robz Notes yedek ${day}`).then((ok) => ok && toast("Yedek kaydedildi"), fail);
+        api.exportNotes(null, t("Robz Notes yedek {0}", day)).then((ok) => ok && toast("Yedek kaydedildi"), fail);
       },
     }),
-    "Ayarlar",
+    t("Ayarlar"),
   );
   panel.classList.add("wide");
 }
@@ -1258,11 +1276,11 @@ document.addEventListener("contextmenu", (e) => {
     else ed.view.pasteText(text);
   };
   const items: (Item | null)[] = [
-    { label: "Kopyala", icon: Copy, hint: "Ctrl+C", run: () => { back(); document.execCommand("copy"); } },
+    { label: t("Kopyala"), icon: Copy, hint: "Ctrl+C", run: () => { back(); document.execCommand("copy"); } },
   ];
   if (!readOnly) {
-    items.unshift({ label: "Kes", icon: Scissors, hint: "Ctrl+X", run: () => { back(); document.execCommand("cut"); } });
-    items.push({ label: "Yapıştır", icon: Clipboard, hint: "Ctrl+V", run: () => void paste().catch(fail) });
+    items.unshift({ label: t("Kes"), icon: Scissors, hint: "Ctrl+X", run: () => { back(); document.execCommand("cut"); } });
+    items.push({ label: t("Yapıştır"), icon: Clipboard, hint: "Ctrl+V", run: () => void paste().catch(fail) });
   }
   menu(at, items);
 });
@@ -1277,7 +1295,7 @@ for (const type of ["dragover", "drop"] as const) {
   });
 }
 
-listPane.prepend(iconButton(ChevronLeft, "Sayfaya dön", () => $app.classList.remove("list-open"), { class: "icon-btn list-close" }));
+listPane.prepend(iconButton(ChevronLeft, t("Sayfaya dön"), () => $app.classList.remove("list-open"), { class: "icon-btn list-close" }));
 
 /** Diğer pencere bir şey değiştirdi. */
 async function refresh() {
@@ -1333,6 +1351,11 @@ async function startMain() {
   await api.ready();
   if (first && !paneActive) sheet.focusAt("end");
 
+  if (sessionStorage.getItem("settings")) {
+    sessionStorage.removeItem("settings");
+    openSettings();
+  }
+
   await listen<string[]>("imported", (e) => void afterImport(e.payload));
   await listen<string>("import-failed", (e) => fail(e.payload));
   const win = getCurrentWindow();
@@ -1340,7 +1363,7 @@ async function startMain() {
     e.preventDefault();
     await flush();
     if (paneActive) await flushPane();
-    if (dirty && !(await confirmBox("Son değişiklik kaydedilemedi", "Kapatırsan bu sayfadaki son yazdıkların kaybolur.", "Yine de kapat"))) return;
+    if (dirty && !(await confirmBox(t("Son değişiklik kaydedilemedi"), t("Kapatırsan bu sayfadaki son yazdıkların kaybolur."), t("Yine de kapat")))) return;
     await win.destroy();
   });
 }
@@ -1388,6 +1411,7 @@ async function startPane() {
     const n = notes.get(e.payload);
     if (n && n.id === current) void share(n);
   });
+  await listen("language-changed", () => flush().then(() => location.reload()));
   await listen("settings-changed", async () => {
     settings = await api.settings();
     applyLook();

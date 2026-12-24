@@ -1,19 +1,20 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { t, type Lang } from "./i18n";
 import type { JSONContent } from "@tiptap/core";
 
 export const COLOR_NAMES = {
-  red: "Kırmızı",
-  orange: "Turuncu",
-  yellow: "Sarı",
-  lime: "Fıstık yeşili",
-  green: "Yeşil",
-  teal: "Turkuaz",
-  cyan: "Camgöbeği",
-  blue: "Mavi",
-  indigo: "Çivit",
-  purple: "Mor",
-  pink: "Pembe",
-  gray: "Gri",
+  red: t("Kırmızı"),
+  orange: t("Turuncu"),
+  yellow: t("Sarı"),
+  lime: t("Fıstık yeşili"),
+  green: t("Yeşil"),
+  teal: t("Turkuaz"),
+  cyan: t("Camgöbeği"),
+  blue: t("Mavi"),
+  indigo: t("Çivit"),
+  purple: t("Mor"),
+  pink: t("Pembe"),
+  gray: t("Gri"),
 } as const;
 /** Hazır bir renk adı ya da `#rrggbb`. */
 export type Color = string;
@@ -50,6 +51,8 @@ export interface Category {
 }
 
 export interface Settings {
+  /** Boşsa sistem dili kullanılır. */
+  language: "" | Lang;
   theme: "dark" | "light" | "system";
   shield: boolean;
   scope: "app" | "page";
@@ -92,6 +95,7 @@ export interface Rect {
 export const IS_PANE = "__ROBZ_PANE__" in window;
 
 export const api = {
+  language: () => invoke<Lang>("get_lang"),
   boot: () => invoke<Boot>("boot"),
   ready: () => invoke<void>("ready"),
   list: () => invoke<Summary[]>("list_notes"),

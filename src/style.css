@@ -307,6 +307,10 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .switch[aria-checked="true"] span { transform: translateX(18px); background: var(--knob-text); }
 .segments { flex: none; display: flex; padding: 3px; border-radius: 9px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
 .segments button { height: 28px; padding: 0 11px; border-radius: 6px; color: var(--soft); white-space: nowrap; }
+.segments button:has(.flag) { display: flex; align-items: center; gap: 8px; }
+.flag { flex: none; display: grid; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.rail-end { display: flex; gap: 4px; align-items: center; }
+.link { color: var(--soft); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .segments button[aria-checked="true"] { background: var(--knob); color: var(--knob-text); }
 .keys.recording { box-shadow: inset 0 0 0 2px var(--blue); }
 .keys-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding-top: 8px; }
