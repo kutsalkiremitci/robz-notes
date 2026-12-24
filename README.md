@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/kutsalkiremitci/robz-notes?style=flat-square&amp;label=license&amp;labelColor=000000&amp;color=3a3a3a" alt="License: MIT"></a>
   <br>
   <img src="https://img.shields.io/badge/Rust-Tauri%202-5a5a5a?style=flat-square&amp;logo=rust&amp;logoColor=white&amp;labelColor=000000" alt="Rust, Tauri 2">
-  <img src="https://img.shields.io/badge/installer-~3%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~3 MB">
+  <img src="https://img.shields.io/badge/installer-~5%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~5 MB">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Windows 10, 11">
   <img src="https://img.shields.io/badge/Linux-deb%20%7C%20rpm%20%7C%20AppImage-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Linux: deb, rpm, AppImage">
   <img src="https://img.shields.io/badge/macOS-dmg-3a3a3a?style=flat-square&amp;labelColor=000000" alt="macOS: dmg">
@@ -92,14 +92,18 @@
       Headings, text size, color, highlight, alignment, tables, collapsible sections, images and links. <code>/</code> opens the insert menu; Markdown pastes in and copies out.</td>
   </tr>
   <tr>
-    <td colspan="3" valign="top"><b>Subpages</b><br>
+    <td valign="top"><b>Locked pages</b><br>
+      Lock the pages you choose with a password. Their text and images are encrypted separately and stay out of search. If you forget the password, a recovery code opens them.</td>
+    <td valign="top"><b>Encrypted storage</b><br>
+      All your notes are encrypted on disk. On Windows the key is tied to your user account, so a copied file does not open elsewhere.</td>
+    <td valign="top"><b>Subpages</b><br>
       Instead of one long page, open more pages as tabs inside it. <kbd>Ctrl</kbd>+<kbd>T</kbd> adds one, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches.</td>
   </tr>
   <tr>
     <td valign="top"><b>Share</b><br>
       Save a page as a <code>.robznote</code> file. A friend opens it and it joins their own notes, images included.</td>
     <td valign="top"><b>Small and fast</b><br>
-      The installer is about <b>3 MB</b>. Searching 10,000 pages took under 30 milliseconds on the test machine.</td>
+      The installer is about <b>5 MB</b>. Searching 10,000 pages took under 30 milliseconds on the test machine.</td>
     <td valign="top"><b>Local</b><br>
       No account, ads or usage statistics. Your notes are not sent to the internet.</td>
   </tr>
@@ -107,7 +111,7 @@
 
 ## Get started in 3 steps
 
-1. **Download:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (about 3 MB).
+1. **Download:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (about 5 MB).
 2. **Install:** run the file. It needs no administrator rights. If Windows shows **"Windows protected your PC"**, choose
    **More info** › **Run anyway**; the file is not digitally signed yet.
 3. **Check it:** with the app open, take a snip with <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. If the window is
@@ -141,7 +145,7 @@ The app asks Windows whether hiding was really applied, and the shutter shows th
 > Where hiding does not work, turn on **Cover when I switch windows** and use the shortcut to call them up and put them away.
 
 > [!WARNING]
-> This is not a security lock. It does not stop someone photographing your screen, or malware on your computer. File
+> Hiding is not a lock. It does not stop someone photographing your screen, or malware on your computer. File
 > pickers belong to the operating system and are visible on stream.
 
 ## Using it
@@ -162,12 +166,30 @@ Click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd
   <img src="docs/screenshots/en/04-ayarlar.png" alt="Settings: hiding from the stream, window shortcut and theme" width="92%">
 </p>
 
+### Locking pages
+
+Right-click a page and choose **Lock with password**. The first time, you create one password for all locked pages and
+get **5 recovery codes**. Each code works once.
+
+- The page's text and images cannot be read or searched until you unlock it. Its title stays in the list.
+- Locked pages close after 5 minutes without using the app; change this under **Settings › Locks and security**.
+  <kbd>Ctrl</kbd>+<kbd>L</kbd> closes them right away.
+
+<p align="center">
+  <img src="docs/screenshots/en/09-kilitli-sayfa.png" alt="A locked page: its title is in the list, and the app asks for the password or a recovery code instead of showing its content" width="92%">
+</p>
+
+> [!IMPORTANT]
+> Keep the recovery codes somewhere other than this computer. If you lose the password and all the codes, nobody can bring
+> the locked pages back.
+
 ### Shortcuts
 
 | Shortcut | What it does |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> | Show or put away the window from anywhere (can be changed in settings) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Hide from or show on stream |
+| <kbd>Ctrl</kbd>+<kbd>L</kbd> | Close locked pages |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | New page |
 | <kbd>Ctrl</kbd>+<kbd>T</kbd> | Add a subpage |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next subpage |
@@ -191,13 +213,27 @@ Only on your computer. **Settings › Data folder** opens the folder; on Windows
 <details>
 <summary><b>Are my notes encrypted?</b></summary>
 
-No. The database is stored as plain data, and so is covered text. Someone with access to your computer can read it.
+Yes, all of them. On Windows the key is tied to your user account. On Linux and macOS it sits in the same folder, in a
+file only your account can read. Someone at your unlocked computer can still open the app, so lock important pages too.
+
+A backup file is not encrypted; only the locked pages inside it stay encrypted.
+</details>
+
+<details>
+<summary><b>I forgot the lock password</b></summary>
+
+Type one of your recovery codes instead, then choose a new password. Without the password or a code, locked pages cannot be
+recovered.
 </details>
 
 <details>
 <summary><b>How do I move to another computer?</b></summary>
 
-**Settings › Back up** saves all pages and images to one file. Use **Import** on the other computer.
+**Settings › Back up** saves all pages and images to one file. Use **Import** on the other computer. Locked pages stay
+locked and open with the same password.
+
+Back up before you reset Windows as well. Copying the data folder is not enough, because the notes only open in the
+account they were created in.
 </details>
 
 <details>
@@ -213,6 +249,14 @@ Some games take over the whole display. Switch the game to **borderless window**
   details; as with any web request, GitHub sees your IP address. Turn it off under **Settings › Updates**.
 - **Updates are signed.** The app asks before installing and verifies the file's signature. On Linux only the AppImage
   updates itself; for .deb and .rpm it opens the download page.
+- **Notes are encrypted on disk** with [SQLCipher](https://www.zetetic.net/sqlcipher/). On Windows the key is protected by
+  DPAPI, which ties it to your user account. On Linux and macOS the key file is protected only by file permissions.
+- **Locked pages have their own encryption:** XChaCha20-Poly1305, with a key that opens only with your password or a
+  recovery code (Argon2id). Neither is stored anywhere.
+- **Malware is still a risk.** A program running in your account can see the notes you have open. It cannot read a locked
+  page while it is locked, but once you unlock it, it could see your screen and the password you type.
+- **A locked page you share is not locked in that file.** Whoever gets it opens it without a password, and the app says so
+  before saving.
 - **A hidden page's contents never enter the window on stream.** They open in a separate panel that sits on top of the main
   window and is excluded from capture. The Rust side does not show the panel until it has confirmed that hiding is applied.
 - **No extra windows that leak.** The browser's right-click menu and tooltips can open as separate windows that show up on
@@ -254,6 +298,8 @@ src-tauri/src/
   store.rs           SQLite note store, search, share files
   shield.rs          hiding from capture, and verifying it
   pane.rs            the panel that shows a hidden page
+  disk.rs            encryption of the note file, and its key
+  vault.rs           password and recovery codes of locked pages
   lib.rs             commands, window, shortcut
 e2e/                 tests that drive the real app
 site/                website
@@ -282,5 +328,6 @@ notes in [`CHANGELOG.md`](CHANGELOG.md) and push a `vX.Y.Z` tag.
 ## License
 
 [MIT](LICENSE). Open source parts used: [Tauri](https://tauri.app) (MIT / Apache-2.0), [Tiptap](https://tiptap.dev) (MIT),
+[SQLCipher](https://www.zetetic.net/sqlcipher/) (BSD), [OpenSSL](https://www.openssl.org) (Apache-2.0),
 [Lucide](https://lucide.dev) (ISC), and the [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) and
 [Mona Sans](https://github.com/github/mona-sans) typefaces (SIL Open Font License 1.1).

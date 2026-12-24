@@ -37,6 +37,7 @@ function bridge({ notes, categories, settings, last, lang }) {
     boot: () => ({ settings, notes: notes.map(summary), categories, last, updatedFrom: null, paneWorks: true, os: "windows", version: "1.0.0" }),
     list_notes: () => notes.map(summary),
     open_note: ({ id }) => find(id),
+    vault_state: () => ({ exists: true, unlocked: false, codesLeft: 5, recovered: false }),
     settle_shield: ({ id }) => shield(id),
     search_notes: ({ query }) => notes.filter((n) => `${n.title} ${n.snippet}`.toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr"))).map((n) => n.id),
     save_settings: (a) => void Object.assign(settings, a.settings),
@@ -59,7 +60,7 @@ function bridge({ notes, categories, settings, last, lang }) {
 }
 
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: "chrome" });
-const base = { theme: "dark", shield: true, scope: "app", curtain: false, alwaysOnTop: false, shortcut: "Ctrl+Shift+Space", textSize: 17, trashDays: 30, language: "", checkUpdates: true };
+const base = { theme: "dark", shield: true, scope: "app", curtain: false, alwaysOnTop: false, shortcut: "Ctrl+Shift+Space", textSize: 17, trashDays: 30, language: "", checkUpdates: true, lockAfter: 5 };
 
 async function shot(lang, name, { last, settings = {}, size = [1120, 740], act } = {}) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, locale: lang === "tr" ? "tr-TR" : "en-GB", timezoneId: "Europe/Istanbul" });
@@ -97,6 +98,7 @@ async function all(lang) {
     await p.evaluate(() => document.activeElement?.blur());
   } });
   await shot(lang, "05-acik-tema", { last: "plan", settings: { theme: "light" } });
+  await shot(lang, "09-kilitli-sayfa", { last: "gunluk" });
   // Site ve tanıtım görsellerindeki küçük pencere: yalnızca sayfa
   await shot(lang, "06-kucuk-pencere", { last: "valorant", size: [560, 620] });
 }

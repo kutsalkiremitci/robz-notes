@@ -22,7 +22,7 @@ const categories = [
 
 function notes(now) {
   const n = (id, title, snippet, category, ago, extra, body) => ({
-    id, title, snippet, category, color: null, starred: false, pinned: false, hidden: false, quiet: false, parent: null, position: 0,
+    id, title, snippet, category, color: null, starred: false, pinned: false, hidden: false, quiet: false, locked: false, parent: null, position: 0,
     created: now - ago - 9 * DAY, updated: now - ago, trashed: null, ...extra, doc: body,
   });
   return [
@@ -52,6 +52,7 @@ function notes(now) {
     n("bugun", "Bugün yapılacaklar", "Kargo, fatura, saat 16.00 görüşme", "is", 95 * MIN, { starred: true }, doc(p(t("Kargo, fatura, saat 16.00 görüşme.")))),
     n("fikir", "Uygulama fikirleri", "Alt sayfalar, daha çok renk", "is", DAY + 20 * MIN, { color: "blue" }, doc(p(t("Alt sayfalar, daha çok renk.")))),
     n("alisveris", "Alışveriş", "Kahve, süt, ampul", "ev", DAY + 200 * MIN, {}, doc(p(t("Kahve, süt, ampul.")))),
+    n("gunluk", "Günlük", "", "ev", DAY + 300 * MIN, { locked: true }, null),
     n("sunucu", "Discord sunucusu kuralları", "Kısa ve anlaşılır olsun", "yayin", 3 * DAY, {}, doc(p(t("Kısa ve anlaşılır olsun.")))),
     n("film", "İzlenecekler", "Hafta sonu için üç film", null, 6 * DAY, { color: "green" }, doc(p(t("Hafta sonu için üç film.")))),
   ];
@@ -109,6 +110,7 @@ const EN = {
   "Alışveriş": "Shopping",
   "Kahve, süt, ampul": "Coffee, milk, light bulb",
   "Kahve, süt, ampul.": "Coffee, milk, light bulb.",
+  "Günlük": "Diary",
   "Discord sunucusu kuralları": "Discord server rules",
   "Kısa ve anlaşılır olsun": "Keep it short and clear",
   "Kısa ve anlaşılır olsun.": "Keep it short and clear.",

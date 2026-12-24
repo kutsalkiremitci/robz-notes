@@ -42,8 +42,8 @@ export default {
       items: [
         ["Yazı", "Başlık, yazı boyutu, renk, vurgulama, hizalama, yapılacaklar, tablo, açılır bölüm ve resim. / yazınca ekleme menüsü açılır."],
         ["Alt sayfalar", "Bir sayfanın içinde sekme sekme başka sayfalar aç. Ctrl+T ekler, Ctrl+Tab geçer."],
-        ["Markdown", "Markdown olarak yapıştır, Markdown olarak kopyala."],
-        ["Bağlantılar", "Web adresine ya da başka bir sayfana bağlantı ver."],
+        ["Markdown ve bağlantılar", "Markdown olarak yapıştır ve kopyala. Web adresine ya da başka bir sayfana bağlantı ver."],
+        ["Kilitli sayfalar", "Seçtiğin sayfayı parolayla kilitle. Yazıları ve resimleri ayrıca şifrelenir, aramada çıkmaz. Ctrl+L hemen kapatır."],
         ["Hızlı geçiş", "Ctrl+P'ye bas, sayfanın adını yaz, geç."],
         ["Arama", "Türkçe harfleri tanır: “isik” yazınca “ışık” da çıkar."],
         ["Düzen", "Kategori, yıldız, sabitleme ve çöp. On iki hazır renk, istersen kendi RGB rengin."],
@@ -65,8 +65,8 @@ export default {
     },
     local: {
       title: "Notların bilgisayarından çıkmaz",
-      yes: [["Yerel", "Notlar bilgisayarındaki tek bir veritabanında durur. Uygulama yalnızca yeni sürüm var mı diye GitHub'a bakar; bunu ayarlardan kapatabilirsin."], ["Yedek", "Bütün sayfaları ve resimleri tek dosyaya kaydedip başka bilgisayarda açabilirsin."]],
-      no: [["Şifreli değil", "Veritabanı ve örtülü metinler dosyada düz yazı olarak durur. Bilgisayarına erişebilen biri okuyabilir."], ["Güvenlik kilidi değil", "Ekranın fotoğrafını çeken birini ya da bilgisayarındaki kötü niyetli bir programı durdurmaz."]],
+      yes: [["Yerel", "Notlar bilgisayarındaki tek bir veritabanında durur. Uygulama yalnızca yeni sürüm var mı diye GitHub'a bakar; bunu ayarlardan kapatabilirsin."], ["Diskte şifreli", "Bütün notların şifreli kaydedilir. Windows'ta anahtar kullanıcı hesabına bağlıdır, kopyalanan dosya başka yerde açılmaz."], ["Yedek", "Bütün sayfaları ve resimleri tek dosyaya kaydedip başka bilgisayarda açabilirsin. Kilitli sayfalar yedekte de kilitli kalır."]],
+      no: [["Yedek dosyası şifresiz", "Kilitli sayfalar dışında yedekteki notları dosyayı alan herkes okuyabilir. Onu güvendiğin bir yerde sakla."], ["Gizlemek kilitlemek değil", "Gizleme, ekranın fotoğrafını çeken birini durdurmaz. Bilgisayarındaki bir virüs de açık notlarını görebilir."]],
     },
     get: {
       title: "İndir", lead: "Windows dosyası henüz dijital olarak imzalı değil. Uyarı çıkarsa “Ek bilgi” ve “Yine de çalıştır” ile devam et.",
@@ -75,6 +75,7 @@ export default {
     faq: [
       ["Discord'da da çalışıyor mu, yalnızca OBS'te mi?", "Gizleme tek bir programa göre değil, Windows'un ekran yakalama düzeyinde yapılır. Bu yüzden Discord, OBS ve ekran alıntısı aynı şekilde etkilenir. Yayına çıkmadan önce bir kez dene."],
       ["Dosya seçme penceresi de gizleniyor mu?", "Hayır. Resim eklerken açılan pencere işletim sistemine aittir ve yayında görünür."],
+      ["Kilit parolamı unutursam ne olur?", "Parolayı oluştururken 5 kurtarma kodu alırsın, her biri bir kez çalışır. Parolanı ve kodların hepsini kaybedersen kilitli sayfaları kimse geri getiremez."],
       ["Uygulamanın dili ne?", "Türkçe ve İngilizce. Sistemin Türkçeyse Türkçe, değilse İngilizce açılır; sol alttaki bayraktan değiştirebilirsin."],
       ["Ücretli mi?", "Hayır. Ücretsiz ve MIT lisanslı açık kaynak."],
     ],
@@ -123,8 +124,8 @@ export default {
       items: [
         ["Writing", "Headings, text size, colour, highlight, alignment, to-dos, tables, collapsible sections and images. Type / to insert."],
         ["Subpages", "Open more pages as tabs inside a page. Ctrl+T adds one, Ctrl+Tab switches."],
-        ["Markdown", "Paste Markdown in, copy Markdown out."],
-        ["Links", "Link to a web address or to another one of your pages."],
+        ["Markdown and links", "Paste Markdown in, copy it out. Link to a web address or to another one of your pages."],
+        ["Locked pages", "Lock a page with a password. Its text and images are encrypted separately and stay out of search. Ctrl+L closes it right away."],
         ["Quick switch", "Press Ctrl+P, type a page name, go."],
         ["Search", "Knows Turkish letters: “isik” also finds “ışık”."],
         ["Order", "Categories, stars, pins and a trash. Twelve ready colours, or your own RGB."],
@@ -146,8 +147,8 @@ export default {
     },
     local: {
       title: "Your notes stay on your computer",
-      yes: [["Local", "Notes live in a single database on your computer. The app only checks GitHub for a new version, and you can turn that off in settings."], ["Backup", "Save all pages and images to one file and open it on another computer."]],
-      no: [["Not encrypted", "The database and covered text are stored as plain text. Someone with access to your computer can read them."], ["Not a security lock", "It won't stop someone photographing your screen, or malware on your computer."]],
+      yes: [["Local", "Notes live in a single database on your computer. The app only checks GitHub for a new version, and you can turn that off in settings."], ["Encrypted on disk", "All your notes are saved encrypted. On Windows the key is tied to your user account, so a copied file doesn't open elsewhere."], ["Backup", "Save all pages and images to one file and open it on another computer. Locked pages stay locked in it."]],
+      no: [["Backups aren't encrypted", "Apart from locked pages, anyone who gets the backup file can read the notes in it. Keep it somewhere you trust."], ["Hiding isn't locking", "Hiding won't stop someone photographing your screen. Malware on your computer can also see the notes you have open."]],
     },
     get: {
       title: "Download", lead: "The Windows file isn't digitally signed yet. If a warning appears, choose “More info” and “Run anyway”.",
@@ -156,6 +157,7 @@ export default {
     faq: [
       ["Does it work with Discord, or only OBS?", "Hiding happens in Windows screen capture, not in one program. Discord, OBS and the snipping tool are affected the same way. Try it once before you go live."],
       ["Is the file picker hidden too?", "No. The window that opens when you add an image belongs to the operating system and is visible in the stream."],
+      ["What if I forget the lock password?", "You get 5 recovery codes when you create it, and each works once. If you lose the password and all the codes, nobody can bring the locked pages back."],
       ["What language is the app in?", "English and Turkish. It opens in Turkish on a Turkish system and in English everywhere else; change it with the flag at the bottom left."],
       ["Does it cost anything?", "No. It's free, open source and MIT licensed."],
     ],
