@@ -65,7 +65,7 @@ export default {
     },
     local: {
       title: "Notların bilgisayarından çıkmaz",
-      yes: [["Yerel", "Notlar bilgisayarındaki tek bir veritabanında durur. Uygulama internete bir şey göndermez."], ["Yedek", "Bütün sayfaları ve resimleri tek dosyaya kaydedip başka bilgisayarda açabilirsin."]],
+      yes: [["Yerel", "Notlar bilgisayarındaki tek bir veritabanında durur. Uygulama yalnızca yeni sürüm var mı diye GitHub'a bakar; bunu ayarlardan kapatabilirsin."], ["Yedek", "Bütün sayfaları ve resimleri tek dosyaya kaydedip başka bilgisayarda açabilirsin."]],
       no: [["Şifreli değil", "Veritabanı ve örtülü metinler dosyada düz yazı olarak durur. Bilgisayarına erişebilen biri okuyabilir."], ["Güvenlik kilidi değil", "Ekranın fotoğrafını çeken birini ya da bilgisayarındaki kötü niyetli bir programı durdurmaz."]],
     },
     get: {
@@ -146,7 +146,7 @@ export default {
     },
     local: {
       title: "Your notes stay on your computer",
-      yes: [["Local", "Notes live in a single database on your computer. The app sends nothing to the internet."], ["Backup", "Save all pages and images to one file and open it on another computer."]],
+      yes: [["Local", "Notes live in a single database on your computer. The app only checks GitHub for a new version, and you can turn that off in settings."], ["Backup", "Save all pages and images to one file and open it on another computer."]],
       no: [["Not encrypted", "The database and covered text are stored as plain text. Someone with access to your computer can read them."], ["Not a security lock", "It won't stop someone photographing your screen, or malware on your computer."]],
     },
     get: {

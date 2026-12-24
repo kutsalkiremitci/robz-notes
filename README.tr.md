@@ -38,6 +38,11 @@
   pencere yayında ve ekran görüntülerinde gizli başlar.
 </p>
 
+<p align="center">
+  <a href="https://kutsalkiremitci.github.io/robz-notes/"><img src="docs/demo-tr.gif" alt="Bir çizgi ekranın üzerinde kayıyor. Solunda notlar açık, sağındaki yayın görüntüsünde yalnızca oyun var. Tek sayfa gizliyken yayında pencere görünüyor, o sayfanın içeriği görünmüyor." width="880"></a><br>
+  <sub>Uygulamanın kendi arayüzü ve örnek notlarla hazırlanmış canlandırma. <a href="https://kutsalkiremitci.github.io/robz-notes/">Web sitesinde</a> kendin deneyebilirsin.</sub>
+</p>
+
 ```diff
 - Yayındayken Notepad'i aç, şifreni herkes görsün
 - Pencereyi yan ekrana kaçır, sahneyi değiştir, sonra geri al
@@ -55,6 +60,7 @@
 - [Güvenlik ve gizlilik](#güvenlik-ve-gizlilik)
 - [Geliştirme](#geliştirme)
 - [Destek ve katkı](#destek-ve-katkı)
+- [Diğer Robz uygulamaları](#diğer-robz-uygulamaları)
 
 ## Neler yapar
 
@@ -202,8 +208,12 @@ Bazı oyunlar ekranı tek başına kullanır. Oyunu **kenarlıksız pencere** ki
 
 ## Güvenlik ve gizlilik
 
-- **İnternete bağlanmaz.** Uygulamada hesap, güncelleme denetimi ya da istatistik yoktur. Bağlantılar varsayılan
-  tarayıcında açılır.
+- **Notların internete gitmez.** Hesap ya da istatistik yoktur. Uygulama yalnızca yeni sürüm için bağlanır: açılışta ve
+  açık kaldıkça günde bir kez GitHub'daki [`latest.json`](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/latest.json) dosyasına bakar.
+  Notların ya da sana ait bir bilgi gönderilmez; her web isteğinde olduğu gibi GitHub IP adresini görür.
+  **Ayarlar › Güncellemeler**'den kapatabilirsin.
+- **Güncellemeler imzalıdır.** Kurmadan önce sorar ve dosyanın imzasını doğrular. Linux'ta yalnızca AppImage kendini
+  günceller; .deb ve .rpm için indirme sayfası açılır.
 - **Gizli sayfanın içeriği yayındaki pencereye hiç girmez.** İçerik, ana pencerenin üstüne oturan ayrı ve yakalamadan
   çıkarılmış bir panelde açılır. Rust tarafı gizlemeyi doğrulamadan paneli ekrana getirmez.
 - **Sızdıran ek pencere yok.** Tarayıcının sağ tık menüsü ve ipuçları ayrı pencerede açılıp yayında görünebildiği için
@@ -228,6 +238,7 @@ npm run build && npm install --no-save playwright-core
 node scripts/screenshots.mjs           # docs/screenshots, örnek notlarla
 node scripts/render-banners.mjs        # kapak, tanıtım ekranları, bağlantı önizlemesi
 node site/build.mjs                    # site/dist
+node scripts/render-demo.mjs           # yukarıdaki canlandırma, ffmpeg ve site/dist gerekir
 ```
 
 Uygulamayı uçtan uca denemek için (Linux, `WebKitWebDriver` gerekir):
@@ -254,9 +265,19 @@ yap, [`CHANGELOG.md`](CHANGELOG.md)'ye notları yaz ve `vX.Y.Z` etiketini gönde
 ## Destek ve katkı
 
 - **Takıldın mı?** [Discord](https://discord.gg/UyyEn7SHm4) sunucusunda ücretsiz destek var.
-- **Hata mı buldun, bir fikrin mi var?** [Sorun bildir](https://github.com/kutsalkiremitci/robz-notes/issues).
-- **Diğer Robz uygulamaları** için [Robz Hub](https://github.com/kutsalkiremitci/robz-hub)'a bak.
+- **Hata mı buldun, bir fikrin mi var?** [Sorun bildir](https://github.com/kutsalkiremitci/robz-notes/issues/new/choose).
+- **Güvenlik sorunu mu buldun?** [SECURITY.md](SECURITY.md)'de anlatıldığı gibi özelden bildir.
+- **Kod yazmak ister misin?** [CONTRIBUTING.md](CONTRIBUTING.md) ile başla. Herkes için [davranış kuralları](CODE_OF_CONDUCT.md) geçerlidir.
 - **Beğendiysen** depoya ⭐ vermen projeyi daha çok kişinin bulmasını sağlar.
+
+## Diğer Robz uygulamaları
+
+| Uygulama | Ne yapar |
+| --- | --- |
+| [Robz Hub](https://github.com/kutsalkiremitci/robz-hub) | Robz uygulamalarını tek yerden kurar, günceller ve başlatır |
+| [Robz Play](https://github.com/kutsalkiremitci/robz-play) | PS5 ya da PS4 oyununu bilgisayarında oynatır, ara kare üreterek 30 FPS görüntüyü 60 FPS yapar |
+| [Robz Vision](https://github.com/kutsalkiremitci/robz-vision) | Oyundaki İngilizce altyazıyı ekrandan okur, Türkçeye çevirir |
+| [Robz DPI](https://github.com/kutsalkiremitci/robz-dpi) | Derin paket incelemesini anlamak ve test etmek için araç |
 
 ## Lisans
 
