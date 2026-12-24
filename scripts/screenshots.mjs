@@ -34,7 +34,7 @@ function bridge({ notes, categories, settings, last, lang }) {
   };
   const commands = {
     get_lang: () => lang,
-    boot: () => ({ settings, notes: notes.map(summary), categories, last, paneWorks: true, os: "windows", version: "0.1.0" }),
+    boot: () => ({ settings, notes: notes.map(summary), categories, last, updatedFrom: null, paneWorks: true, os: "windows", version: "0.1.0" }),
     list_notes: () => notes.map(summary),
     open_note: ({ id }) => find(id),
     settle_shield: ({ id }) => shield(id),
@@ -59,7 +59,7 @@ function bridge({ notes, categories, settings, last, lang }) {
 }
 
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: "chrome" });
-const base = { theme: "dark", shield: true, scope: "app", curtain: false, alwaysOnTop: false, shortcut: "Ctrl+Shift+Space", textSize: 17, trashDays: 30, language: "" };
+const base = { theme: "dark", shield: true, scope: "app", curtain: false, alwaysOnTop: false, shortcut: "Ctrl+Shift+Space", textSize: 17, trashDays: 30, language: "", checkUpdates: true };
 
 async function shot(lang, name, { last, settings = {}, size = [1120, 740], act } = {}) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, locale: lang === "tr" ? "tr-TR" : "en-GB", timezoneId: "Europe/Istanbul" });
