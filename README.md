@@ -160,7 +160,7 @@ The app asks Windows whether hiding was really applied, and the shutter shows th
   shutter is closed, the window is hidden whichever page is open. It is closed when you first install the app.
 - **A single page:** right-click it and choose **Hide on stream**. Its content stays hidden even when the shutter is open
   and the window is on stream. Viewers see its title in the list and **"This page is hidden on stream"** in place of its
-  content.
+  content. The light on the shutter turns orange and says **"Page hidden"**.
 
 <p align="center">
   <img src="docs/screenshots/en/04-ayarlar.png" alt="Settings: hiding from the stream, window shortcut and theme" width="92%">

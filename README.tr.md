@@ -160,6 +160,7 @@ sağlar. Uygulama gizlemenin gerçekten uygulandığını Windows'a sorar ve kap
   pencere hangi sayfa açık olursa olsun gizlenir. İlk kurulumda kapak kapalıdır.
 - **Tek bir sayfa:** sayfaya sağ tıklayıp **Yayında gizle**'yi seç. Kapak açıkken, yani pencere yayında görünürken de
   içeriği gizli kalır. İzleyen sayfanın listedeki başlığını, içeriğin yerinde de **"Bu sayfa yayında gizli"** yazısını görür.
+  Kapaktaki ışık turuncu olur ve **"Sayfa gizli"** yazar.
 
 <p align="center">
   <img src="docs/screenshots/tr/04-ayarlar.png" alt="Ayarlar: yayında gizleme, pencere kısayolu, tema ve yazı boyutu" width="92%">
