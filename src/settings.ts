@@ -1,12 +1,14 @@
 import { X } from "lucide";
 import { api, type Settings, type ShieldStatus } from "./api";
-import { fail, h, iconButton } from "./dom";
+import { LANGUAGES, fail, flag, h, iconButton } from "./dom";
+import { lang, t, type Lang } from "./i18n";
 
 interface Host {
   get: () => Settings;
   status: () => ShieldStatus;
   os: string;
   version: string;
+  setLanguage: (language: Settings["language"]) => void;
   update: (change: Partial<Settings>) => Promise<boolean>;
   close: () => void;
   importFiles: () => void;
@@ -46,22 +48,22 @@ export function settingsPanel(host: Host): HTMLElement {
     switch (host.status().support) {
       case "full":
         return host.os === "windows"
-          ? "Bu bilgisayarda pencere, OBS ve Discord'un ekran yakalamasında hiç görünmez. Denemek için Win+Shift+S ile ekran alıntısı al: pencere alıntıda yoksa gizleme çalışıyordur."
-          : "Bu Mac'te pencere ekran yakalamada görünmez. Denemek için Cmd+Shift+3 ile ekran görüntüsü al.";
+          ? t("Bu bilgisayarda pencere, OBS ve Discord'un ekran yakalamasında hiç görünmez. Denemek için Win+Shift+S ile ekran alıntısı al: pencere alıntıda yoksa gizleme çalışıyordur.")
+          : t("Bu Mac'te pencere ekran yakalamada görünmez. Denemek için Cmd+Shift+3 ile ekran görüntüsü al.");
       case "black":
-        return "Windows'un bu sürümünde pencerenin yeri yayında siyah görünür. Tamamen kaybolması için Windows 10 2004 veya daha yenisi gerekir.";
+        return t("Windows'un bu sürümünde pencerenin yeri yayında siyah görünür. Tamamen kaybolması için Windows 10 2004 veya daha yenisi gerekir.");
       case "partial":
-        return "macOS 15 ve sonrasında Apple bu korumayı kısıtladı. Yeni OBS, Zoom ve ekran görüntüsü aracı pencereyi görebilir. Yayındayken aşağıdaki örtüyü ve kısayolu kullan.";
+        return t("macOS 15 ve sonrasında Apple bu korumayı kısıtladı. Yeni OBS, Zoom ve ekran görüntüsü aracı pencereyi görebilir. Yayındayken aşağıdaki örtüyü ve kısayolu kullan.");
       case "none":
-        return "Linux'ta uygulamalar kendini ekran yakalamadan çıkaramıyor. Yayındayken aşağıdaki örtüyü ve kısayolu kullan. KDE Plasma 6.6 ve sonrasında pencere menüsünden “Ekran kaydından gizle” seçilebilir.";
+        return t("Linux'ta uygulamalar kendini ekran yakalamadan çıkaramıyor. Yayındayken aşağıdaki örtüyü ve kısayolu kullan. KDE Plasma 6.6 ve sonrasında pencere menüsünden “Ekran kaydından gizle” seçilebilir.");
     }
   }
 
   function shortcutField() {
     const now = host.get().shortcut;
-    const btn: HTMLButtonElement = h("button", { type: "button", class: "btn keys" }, now ? now.replace("Space", "Boşluk") : "Kısayol yok");
+    const btn: HTMLButtonElement = h("button", { type: "button", class: "btn keys" }, now ? now.replace("Space", t("Boşluk")) : t("Kısayol yok"));
     btn.addEventListener("click", () => {
-      btn.textContent = "Tuşlara bas";
+      btn.textContent = t("Tuşlara bas");
       btn.classList.add("recording");
       const stop = () => {
         document.removeEventListener("keydown", record, true);
@@ -77,7 +79,7 @@ export function settingsPanel(host: Host): HTMLElement {
         const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.code;
         const alone = /^F\d+$/.test(key);
         if (!alone && !mods.some((m) => m !== "Shift")) {
-          btn.textContent = "Ctrl veya Alt ile birlikte bas";
+          btn.textContent = t("Ctrl veya Alt ile birlikte bas");
           return;
         }
         stop();
@@ -87,11 +89,20 @@ export function settingsPanel(host: Host): HTMLElement {
       btn.addEventListener("blur", stop);
     });
     return h("div", { class: "setting" },
-      h("div", { class: "grow" }, h("div", { class: "setting-name" }, "Pencereyi göster veya gizle"),
-        h("p", {}, "Başka bir programdayken de çalışır. Notlarını anında çağırır ve kaldırır.")),
-      now && h("button", { type: "button", class: "btn small quiet", onclick: () => set({ shortcut: "" }) }, "Kaldır"),
+      h("div", { class: "grow" }, h("div", { class: "setting-name" }, t("Pencereyi göster veya gizle")),
+        h("p", {}, t("Başka bir programdayken de çalışır. Notlarını anında çağırır ve kaldırır."))),
+      now && h("button", { type: "button", class: "btn small quiet", onclick: () => set({ shortcut: "" }) }, t("Kaldır")),
       btn);
   }
+
+  const language = () =>
+    h("div", { class: "setting" },
+      h("div", { class: "grow" }, h("div", { class: "setting-name" }, t("Dil")),
+        host.get().language && h("button", { type: "button", class: "link", onclick: () => host.setLanguage("") }, t("Sistem dilini kullan"))),
+      h("div", { class: "segments", role: "radiogroup", "aria-label": t("Dil") },
+        ...(Object.keys(LANGUAGES) as Lang[]).map((code) =>
+          h("button", { type: "button", role: "radio", lang: code, "data-key": `language-${code}`, "aria-checked": String(code === lang), onclick: () => host.setLanguage(code) },
+            flag(code), LANGUAGES[code]))));
 
   const section = (title: string, ...rows: (HTMLElement | false)[]) => h("section", {}, h("h2", {}, title), ...rows);
 
@@ -99,40 +110,41 @@ export function settingsPanel(host: Host): HTMLElement {
     const s = host.get();
     const active = document.activeElement?.getAttribute("data-key");
     content.replaceChildren(
-      section("Yayında gizleme",
-        toggle("Notları yayında gizle", "Sen görmeye devam edersin, yayını izleyenler görmez.", "shield"),
-        s.shield && choice("Ne gizlensin?", s.scope === "app"
-          ? "Pencere hangi sayfa açık olursa olsun gizlenir."
-          : "Pencere yayında görünür. Gizlediğin sayfanın içeriğini yalnızca sen görürsün, izleyen başlığını ve “Bu sayfa yayında gizli” yazısını görür.",
-          "scope", [["app", "Tüm uygulama"], ["page", "Seçtiğim sayfalar"]]),
+      section(t("Yayında gizleme"),
+        toggle(t("Notları yayında gizle"), t("Sen görmeye devam edersin, yayını izleyenler görmez."), "shield"),
+        s.shield && choice(t("Ne gizlensin?"), s.scope === "app"
+          ? t("Pencere hangi sayfa açık olursa olsun gizlenir.")
+          : t("Pencere yayında görünür. Gizlediğin sayfanın içeriğini yalnızca sen görürsün, izleyen başlığını ve “Bu sayfa yayında gizli” yazısını görür."),
+          "scope", [["app", t("Tüm uygulama")], ["page", t("Seçtiğim sayfalar")]]),
         h("p", { class: "note" }, shieldNote()),
-        h("p", { class: "note" }, "Dosya seçme pencereleri işletim sistemine aittir ve yayında görünür."),
-        toggle("Başka pencereye geçince ört", "Notların üstü kapanır, pencereye tıklayınca açılır.", "curtain")),
-      section("Pencere",
+        h("p", { class: "note" }, t("Dosya seçme pencereleri işletim sistemine aittir ve yayında görünür.")),
+        toggle(t("Başka pencereye geçince ört"), t("Notların üstü kapanır, pencereye tıklayınca açılır."), "curtain")),
+      section(t("Pencere"),
         shortcutField(),
-        toggle("Her zaman üstte tut", "Pencere oyunun ve diğer programların önünde kalır. Tam ekran oyunlarda çalışmayabilir.", "alwaysOnTop")),
-      section("Görünüm",
-        choice("Tema", "", "theme", [["dark", "Koyu"], ["light", "Açık"], ["system", "Sistem"]]),
-        choice("Yazı boyutu", "", "textSize", [[15, "Küçük"], [17, "Orta"], [20, "Büyük"]])),
-      section("Notların",
-        h("p", { class: "note" }, "Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, uygulama internete bir şey göndermez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir."),
-        button("Yedek al", "Tüm sayfalar ve resimler tek dosyaya kaydedilir.", "Yedek al", host.backup),
-        button("İçe aktar", "Yedeğini veya sana gönderilen .robznote dosyasını ekler.", "Dosya seç", host.importFiles),
-        choice("Çöpü kendiliğinden boşalt", "", "trashDays", [[7, "7 gün"], [30, "30 gün"], [0, "Hiçbir zaman"]]),
-        button("Veri klasörü", "Not veritabanının durduğu klasör.", "Klasörü aç", () => void api.openDataFolder().catch(fail))),
-      section("Kısayollar",
+        toggle(t("Her zaman üstte tut"), t("Pencere oyunun ve diğer programların önünde kalır. Tam ekran oyunlarda çalışmayabilir."), "alwaysOnTop")),
+      section(t("Görünüm"),
+        language(),
+        choice(t("Tema"), "", "theme", [["dark", t("Koyu")], ["light", t("Açık")], ["system", t("Sistem")]]),
+        choice(t("Yazı boyutu"), "", "textSize", [[15, t("Küçük")], [17, t("Orta")], [20, t("Büyük")]])),
+      section(t("Notların"),
+        h("p", { class: "note" }, t("Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, uygulama internete bir şey göndermez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir.")),
+        button(t("Yedek al"), t("Tüm sayfalar ve resimler tek dosyaya kaydedilir."), t("Yedek al"), host.backup),
+        button(t("İçe aktar"), t("Yedeğini veya sana gönderilen .robznote dosyasını ekler."), t("Dosya seç"), host.importFiles),
+        choice(t("Çöpü kendiliğinden boşalt"), "", "trashDays", [[7, t("7 gün")], [30, t("30 gün")], [0, t("Hiçbir zaman")]]),
+        button(t("Veri klasörü"), t("Not veritabanının durduğu klasör."), t("Klasörü aç"), () => void api.openDataFolder().catch(fail))),
+      section(t("Kısayollar"),
         h("dl", { class: "keys-list" }, ...([
-          ["Yeni sayfa", "Ctrl+N"], ["Sayfaya geç", "Ctrl+P"], ["Önceki veya sonraki sayfa", "Alt+↑ / Alt+↓"], ["Alt sayfa ekle", "Ctrl+T"], ["Alt sayfalar arasında geç", "Ctrl+Tab"], ["Ara", "Ctrl+F"], ["Tablo, başlık, liste ekle", "/"],
-          ["Yayında gizle veya göster", "Ctrl+Shift+H"], ["Bağlantı ekle", "Ctrl+K"], ["Bağlantıyı aç", "Ctrl+tık"],
-          ["Listeyi kapat", "Ctrl+\\"], ["Ayarlar", "Ctrl+,"],
+          [t("Yeni sayfa"), "Ctrl+N"], [t("Sayfaya geç"), "Ctrl+P"], [t("Önceki veya sonraki sayfa"), "Alt+↑ / Alt+↓"], [t("Alt sayfa ekle"), "Ctrl+T"], [t("Alt sayfalar arasında geç"), "Ctrl+Tab"], [t("Ara"), "Ctrl+F"], [t("Tablo, başlık, liste ekle"), "/"],
+          [t("Yayında gizle veya göster"), "Ctrl+Shift+H"], [t("Bağlantı ekle"), "Ctrl+K"], [t("Bağlantıyı aç"), t("Ctrl+tık")],
+          [t("Listeyi kapat"), "Ctrl+\\"], [t("Ayarlar"), "Ctrl+,"],
         ] as const).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, h("kbd", {}, b))]))),
-      h("p", { class: "note" }, `Robz Notes ${host.version}, MIT lisanslı açık kaynak.`),
+      h("p", { class: "note" }, t("Robz Notes {0}, MIT lisanslı açık kaynak.", host.version)),
     );
     if (active) content.querySelector<HTMLElement>(`[data-key="${active}"]`)?.focus();
   }
   draw();
 
   return h("div", { class: "settings" },
-    h("header", {}, h("h1", { class: "grow" }, "Ayarlar"), iconButton(X, "Kapat", host.close, { "data-tip": null })),
+    h("header", {}, h("h1", { class: "grow" }, t("Ayarlar")), iconButton(X, t("Kapat"), host.close, { "data-tip": null })),
     content);
 }

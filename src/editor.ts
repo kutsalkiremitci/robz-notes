@@ -12,6 +12,7 @@ import Suggestion from "@tiptap/suggestion";
 import type { IconNode } from "lucide";
 import { api, imageUrl, isColor, isHex, type Color } from "./api";
 import { fail, h, icon, toast } from "./dom";
+import { t } from "./i18n";
 
 export const NOTE_LINK = "robz://note/";
 
@@ -24,7 +25,7 @@ declare module "@tiptap/core" {
   }
 }
 
-export const SIZES = { small: "Küçük", large: "Büyük", huge: "Çok büyük" } as const;
+export const SIZES = { small: t("Küçük"), large: t("Büyük"), huge: t("Çok büyük") } as const;
 export type Size = keyof typeof SIZES;
 
 /** Renkli işaret. Hazır renkler adıyla saklanır; koyu ve açık temada ayrı ton kullanılır. */
@@ -251,7 +252,7 @@ export function createEditor(element: HTMLElement, hooks: EditorHooks) {
       Markdown,
       Placeholder.configure({
         includeChildren: true,
-        placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Bölüm başlığı" : "Yazmaya başla ya da / ile ekle"),
+        placeholder: ({ node }) => (node.type.name === "detailsSummary" ? t("Bölüm başlığı") : t("Yazmaya başla ya da / ile ekle")),
       }),
       slashMenu(hooks.blocks),
       Ink,
@@ -261,7 +262,7 @@ export function createEditor(element: HTMLElement, hooks: EditorHooks) {
       Image,
     ],
     editorProps: {
-      attributes: { class: "prose", spellcheck: "false", "aria-label": "Sayfa içeriği" },
+      attributes: { class: "prose", spellcheck: "false", "aria-label": t("Sayfa içeriği") },
       handlePaste: (_view, event) => {
         const data = event.clipboardData;
         const files = [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));

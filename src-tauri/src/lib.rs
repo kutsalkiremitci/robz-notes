@@ -1,7 +1,9 @@
+mod lang;
 mod pane;
 mod shield;
 mod store;
 
+use lang::t;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::{mpsc, Mutex, MutexGuard};
@@ -25,6 +27,8 @@ enum Scope {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 struct Settings {
+    /// "tr", "en" ya da sistem dili için boş.
+    language: String,
     theme: String,
     shield: bool,
     scope: Scope,
@@ -40,6 +44,7 @@ struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: String::new(),
             theme: "dark".into(),
             shield: true,
             scope: Scope::App,
@@ -80,7 +85,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn main_window(app: &AppHandle) -> Res<WebviewWindow> {
-    app.get_webview_window("main").ok_or_else(|| "Pencere bulunamadı.".into())
+    app.get_webview_window("main").ok_or_else(|| t("Pencere bulunamadı.", "Window not found.").into())
 }
 
 /// Gizlemeyi ana iş parçacığında uygular ve bitmesini bekler. Yalnızca async komutlardan çağrılır.
@@ -144,7 +149,10 @@ fn bind_shortcut(app: &AppHandle, keys: &str) -> Res<()> {
             toggle_window(app);
         }
     })
-    .map_err(|_| format!("{keys} kullanılamıyor. Başka bir program almış olabilir, farklı bir kısayol seç."))
+    .map_err(|_| match lang::code() {
+        "tr" => format!("{keys} kullanılamıyor. Başka bir program almış olabilir, farklı bir kısayol seç."),
+        _ => format!("{keys} isn't available. Another program may be using it, so choose a different shortcut."),
+    })
 }
 
 // ---- Komutlar ----
@@ -196,7 +204,7 @@ fn open_note(handle: AppHandle, app: State<App>, window: WebviewWindow, id: Stri
     let pane_works = pane::works(app.support);
     let settings = lock(&app.settings).clone();
     if settings.uses_pane(note.summary.hidden, pane_works) && window.label() != pane::LABEL {
-        return Err("Gizli sayfa yayında görünen pencerede açılamaz.".into());
+        return Err(t("Gizli sayfa yayında görünen pencerede açılamaz.", "A hidden page can't be opened in a window that shows on stream.").into());
     }
     let want = settings.wants_hidden(note.summary.hidden, pane_works);
     if want {
@@ -235,6 +243,12 @@ fn list_categories(app: State<App>) -> Res<Vec<Category>> {
 #[tauri::command(async)]
 fn get_settings(app: State<App>) -> Settings {
     lock(&app.settings).clone()
+}
+
+/// Arayüz çizilmeden önce sorulur.
+#[tauri::command]
+fn get_lang() -> &'static str {
+    lang::code()
 }
 
 #[tauri::command(async)]
@@ -290,7 +304,7 @@ fn delete_category(app: State<App>, id: String) -> Res<()> {
 fn add_image(app: State<App>, request: tauri::ipc::Request<'_>) -> Res<String> {
     match request.body() {
         InvokeBody::Raw(data) => lock(&app.store).add_image(data),
-        _ => Err("Resim okunamadı.".into()),
+        _ => Err(t("Resim okunamadı.", "The image couldn't be read.").into()),
     }
 }
 
@@ -301,11 +315,11 @@ fn pick_image(handle: AppHandle, app: State<App>) -> Res<Option<String>> {
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter("Resim", &["png", "jpg", "jpeg", "gif", "webp"])
+        .add_filter(t("Resim", "Image"), &["png", "jpg", "jpeg", "gif", "webp"])
         .blocking_pick_file();
     let Some(path) = picked else { return Ok(None) };
     let path = path.into_path().map_err(|e| e.to_string())?;
-    let data = std::fs::read(path).map_err(|_| "Resim dosyası açılamadı.")?;
+    let data = std::fs::read(path).map_err(|_| t("Resim dosyası açılamadı.", "The image file couldn't be opened."))?;
     lock(&app.store).add_image(&data).map(Some)
 }
 
@@ -331,7 +345,7 @@ fn export_notes(handle: AppHandle, app: State<App>, ids: Option<Vec<String>>, na
     if path.extension().is_none() {
         path.set_extension(EXT);
     }
-    std::fs::write(path, data).map_err(|_| "Dosya kaydedilemedi. Başka bir klasör seç.")?;
+    std::fs::write(path, data).map_err(|_| t("Dosya kaydedilemedi. Başka bir klasör seç.", "The file couldn't be saved. Choose another folder."))?;
     Ok(true)
 }
 
@@ -347,7 +361,7 @@ fn import_pick(handle: AppHandle, app: State<App>) -> Res<Vec<String>> {
     let mut added = vec![];
     for path in picked.unwrap_or_default() {
         let path = path.into_path().map_err(|e| e.to_string())?;
-        let data = std::fs::read(path).map_err(|_| "Dosya açılamadı.")?;
+        let data = std::fs::read(path).map_err(|_| t("Dosya açılamadı.", "The file couldn't be opened."))?;
         added.extend(lock(&app.store).import(&data)?);
     }
     Ok(added)
@@ -357,7 +371,7 @@ fn import_pick(handle: AppHandle, app: State<App>) -> Res<Vec<String>> {
 fn import_data(app: State<App>, request: tauri::ipc::Request<'_>) -> Res<Vec<String>> {
     match request.body() {
         InvokeBody::Raw(data) => lock(&app.store).import(data),
-        _ => Err("Dosya okunamadı.".into()),
+        _ => Err(t("Dosya okunamadı.", "The file couldn't be read.").into()),
     }
 }
 
@@ -376,6 +390,7 @@ fn save_settings(handle: AppHandle, app: State<App>, settings: Settings) -> Res<
             .map_err(|e| e.to_string())?;
     }
     apply_theme(&handle, &settings.theme);
+    lang::set(&settings.language);
     let text = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
     lock(&app.store).kv_set("settings", &text)?;
     *lock(&app.settings) = settings;
@@ -397,9 +412,9 @@ fn apply_theme(app: &AppHandle, theme: &str) {
 fn open_link(handle: AppHandle, url: String) -> Res<()> {
     let lower = url.to_ascii_lowercase();
     if !["http://", "https://", "mailto:"].iter().any(|p| lower.starts_with(p)) {
-        return Err("Yalnızca web ve e-posta bağlantıları açılabilir.".into());
+        return Err(t("Yalnızca web ve e-posta bağlantıları açılabilir.", "Only web and email links can be opened.").into());
     }
-    handle.opener().open_url(url, None::<&str>).map_err(|_| "Bağlantı açılamadı.".into())
+    handle.opener().open_url(url, None::<&str>).map_err(|_| t("Bağlantı açılamadı.", "The link couldn't be opened.").into())
 }
 
 #[tauri::command(async)]
@@ -408,7 +423,7 @@ fn open_data_folder(handle: AppHandle) -> Res<()> {
     handle
         .opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|_| "Klasör açılamadı.".into())
+        .map_err(|_| t("Klasör açılamadı.", "The folder couldn't be opened.").into())
 }
 
 /// Metni, pano geçmişine (Win+V) düşmeyecek şekilde kopyalar.
@@ -431,7 +446,7 @@ fn copy_secret(clipboard: State<Clipboard>, text: String) -> Res<()> {
         use arboard::SetExtLinux;
         set.exclude_from_history()
     };
-    set.text(text).map_err(|_| "Kopyalanamadı.".into())
+    set.text(text).map_err(|_| t("Kopyalanamadı.", "Couldn't copy.").into())
 }
 
 #[tauri::command]
@@ -444,9 +459,9 @@ struct Clipboard(Mutex<Option<arboard::Clipboard>>);
 
 fn clipboard_mut(slot: &mut Option<arboard::Clipboard>) -> Res<&mut arboard::Clipboard> {
     if slot.is_none() {
-        *slot = Some(arboard::Clipboard::new().map_err(|_| "Panoya erişilemedi.")?);
+        *slot = Some(arboard::Clipboard::new().map_err(|_| t("Panoya erişilemedi.", "The clipboard isn't available."))?);
     }
-    slot.as_mut().ok_or_else(|| "Panoya erişilemedi.".into())
+    slot.as_mut().ok_or_else(|| t("Panoya erişilemedi.", "The clipboard isn't available.").into())
 }
 
 // ---- Başlangıç ----
@@ -456,7 +471,7 @@ fn import_paths(app: &AppHandle, paths: impl Iterator<Item = std::path::PathBuf>
     let state = app.state::<App>();
     for path in paths.filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXT))) {
         let result = std::fs::read(&path)
-            .map_err(|_| "Dosya açılamadı.".to_string())
+            .map_err(|_| t("Dosya açılamadı.", "The file couldn't be opened.").to_string())
             .and_then(|d| lock(&state.store).import(&d));
         match result {
             Ok(ids) => {
@@ -473,9 +488,9 @@ fn import_paths(app: &AppHandle, paths: impl Iterator<Item = std::path::PathBuf>
 fn welcome(support: shield::Support) -> Value {
     let intro = match support {
         shield::Support::Full | shield::Support::Black =>
-            "Bu pencere yayında ve ekran görüntülerinde gizli başlar. Sol üstteki kapağa tıklayınca görünür olur.",
+            t("Bu pencere yayında ve ekran görüntülerinde gizli başlar. Sol üstteki kapağa tıklayınca görünür olur.", "This window starts hidden from streams and screenshots. Click the shutter at the top left to make it visible."),
         shield::Support::Partial | shield::Support::None =>
-            "Bu işletim sistemi pencereyi yayından tam olarak gizleyemiyor. Neler yapabileceğin Ayarlar'da yazıyor.",
+            t("Bu işletim sistemi pencereyi yayından tam olarak gizleyemiyor. Neler yapabileceğin Ayarlar'da yazıyor.", "This operating system can't fully hide the window from streams. Settings explains what you can do."),
     };
     let task = |text: &str| {
         json!({"type":"taskItem","attrs":{"checked":false},"content":[
@@ -484,10 +499,10 @@ fn welcome(support: shield::Support) -> Value {
     json!({"type":"doc","content":[
         {"type":"paragraph","content":[{"type":"text","text":intro}]},
         {"type":"taskList","content":[
-            task("Ctrl+N ile yeni bir sayfa aç"),
-            task("Ctrl+P ile sayfalar arasında geç"),
-            task("Bir şifreyi seçip araç çubuğundaki göz simgesine bas, üstü örtülsün"),
-            task("Ctrl+Shift+Boşluk ile pencereyi oyundayken çağır, aynı tuşla gizle")]}]})
+            task(t("Ctrl+N ile yeni bir sayfa aç", "Press Ctrl+N to add a page")),
+            task(t("Ctrl+P ile sayfalar arasında geç", "Press Ctrl+P to jump between pages")),
+            task(t("Bir şifreyi seçip araç çubuğundaki göz simgesine bas, üstü örtülsün", "Select a password and press the eye icon in the toolbar to cover it")),
+            task(t("Ctrl+Shift+Boşluk ile pencereyi oyundayken çağır, aynı tuşla gizle", "Press Ctrl+Shift+Space to call up the window mid-game, and again to put it away"))]}]})
 }
 
 pub fn run() {
@@ -534,8 +549,9 @@ pub fn run() {
                 .kv_get("settings")?
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default();
+            lang::set(&settings.language);
             if store.kv_get("welcomed")?.is_none() {
-                store.create("Buradan başla", &welcome(shield::support()), None)?;
+                store.create(t("Buradan başla", "Start here"), &welcome(shield::support()), None)?;
                 store.kv_set("welcomed", "1")?;
             }
             if settings.trash_days > 0 {
@@ -591,7 +607,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            boot, ready, list_notes, open_note, settle_shield, create_note, move_child, detach_child, save_note, patch_note,
+            get_lang, boot, ready, list_notes, open_note, settle_shield, create_note, move_child, detach_child, save_note, patch_note,
             purge_trash, search_notes, save_category, delete_category, add_image, pick_image,
             export_notes, import_pick, import_data, save_settings, open_link, open_data_folder,
             copy_secret, read_clipboard, app_focused, focus_main, list_categories, get_settings,
