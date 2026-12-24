@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Windows 10, 11">
   <img src="https://img.shields.io/badge/Linux-deb%20%7C%20rpm%20%7C%20AppImage-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Linux: deb, rpm, AppImage">
   <img src="https://img.shields.io/badge/macOS-dmg-3a3a3a?style=flat-square&amp;labelColor=000000" alt="macOS: dmg">
-  <img src="https://img.shields.io/badge/interface-Turkish-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Interface: Turkish">
+  <img src="https://img.shields.io/badge/interface-English%20%7C%20Turkish-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Interface: English and Turkish">
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 <p align="center">
   <b>Robz Notes</b> is a fast, local notebook written in <b>Rust</b>.<br>
   Passwords, to-dos and ideas stay on your computer, and the window starts hidden<br>
-  from streams and screenshots. The interface is in Turkish for now.
+  from streams and screenshots.
 </p>
 
 ```diff
@@ -132,8 +132,7 @@ On Windows this uses [`WDA_EXCLUDEFROMCAPTURE`](https://learn.microsoft.com/wind
 The app asks Windows whether hiding was really applied, and the shutter shows the answer.
 
 > [!TIP]
-> Where hiding does not work, turn on the setting that covers your notes when you switch to another window, and use the
-> shortcut to call them up and put them away.
+> Where hiding does not work, turn on **Cover when I switch windows** and use the shortcut to call them up and put them away.
 
 > [!WARNING]
 > This is not a security lock. It does not stop someone photographing your screen, or malware on your computer. File
@@ -142,19 +141,19 @@ The app asks Windows whether hiding was really applied, and the shutter shows th
 ## Using it
 
 <p align="center">
-  <img src="docs/screenshots/02-yayin-plani.png" alt="Robz Notes main window: shutter and categories on the left, the page list in the middle, the editor with subpage tabs on the right" width="92%">
+  <img src="docs/screenshots/en/02-yayin-plani.png" alt="Robz Notes main window: shutter and categories on the left, the page list in the middle, the editor with subpage tabs on the right" width="92%">
 </p>
 
 ### Hiding from the stream
 
-Click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>. In settings you choose what is hidden:
+Click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>. Under **Settings › What to hide**:
 
-- **The whole app:** the window is hidden whichever page is open.
-- **Only the pages you choose:** the window stays on stream. When you open a hidden page, only you see its contents.
+- **Whole app:** the window is hidden whichever page is open.
+- **Pages I choose:** the window stays on stream. When you open a hidden page, only you see its contents.
   Viewers see its title in the list and a note saying the page is hidden from the stream.
 
 <p align="center">
-  <img src="docs/screenshots/04-ayarlar.png" alt="Settings: hiding from the stream, window shortcut and theme" width="92%">
+  <img src="docs/screenshots/en/04-ayarlar.png" alt="Settings: hiding from the stream, window shortcut and theme" width="92%">
 </p>
 
 ### Shortcuts
@@ -171,12 +170,16 @@ Click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Add a web or page link |
 
+### Language
+
+The app opens in Turkish on a Turkish system and in English everywhere else. Change it with the flag at the bottom left.
+
 ## Questions
 
 <details>
 <summary><b>Where are my notes?</b></summary>
 
-Only on your computer. The data folder button in settings opens the folder; on Windows it is `%APPDATA%\com.robz.notes`.
+Only on your computer. **Settings › Data folder** opens the folder; on Windows it is `%APPDATA%\com.robz.notes`.
 </details>
 
 <details>
@@ -188,7 +191,7 @@ No. The database is stored as plain data, and so is covered text. Someone with a
 <details>
 <summary><b>How do I move to another computer?</b></summary>
 
-Take a backup in settings: it saves all pages and images to one file. Import that file on the other computer.
+**Settings › Back up** saves all pages and images to one file. Use **Import** on the other computer.
 </details>
 
 <details>
