@@ -103,7 +103,7 @@
     <td valign="top"><b>Paylaş</b><br>
       Sayfayı <code>.robznote</code> dosyası olarak kaydet. Arkadaşın açınca resimleriyle kendi notlarına eklenir.</td>
     <td valign="top"><b>Küçük ve hızlı</b><br>
-      Kurulum dosyası yaklaşık <b>5 MB</b>. 10.000 sayfada arama test bilgisayarında 30 milisaniyenin altında sürdü.</td>
+      Kurulum dosyası yaklaşık <b>5 MB</b>. 10.000 sayfalık şifreli dosyada arama test bilgisayarında yaklaşık 30 milisaniye sürdü.</td>
     <td valign="top"><b>Yerel</b><br>
       Hesap, reklam ve kullanım istatistiği yok. Notların internete gönderilmez.</td>
   </tr>
