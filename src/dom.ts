@@ -1,4 +1,5 @@
 import { createElement as lucide, type IconNode } from "lucide";
+import { COLORS, COLOR_NAMES, isHex, type Color } from "./api";
 
 type Child = Node | string | null | false | undefined;
 type Props = Record<string, unknown>;
@@ -22,6 +23,16 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 export function icon(node: IconNode, size = 18): SVGElement {
   return lucide(node, { width: size, height: size, "stroke-width": 1.75, "aria-hidden": "true" });
 }
+
+export function setColor<T extends HTMLElement>(el: T, color: Color | null): T {
+  if (color) el.dataset.color = isHex(color) ? "custom" : color;
+  else delete el.dataset.color;
+  if (isHex(color)) el.style.setProperty("--c", color);
+  else el.style.removeProperty("--c");
+  return el;
+}
+
+export const dot = (color: Color | null) => setColor(h("span", { class: "dot" }), color);
 
 /**
  * Simge düğmesi. `title` özniteliği bilerek kullanılmıyor: tarayıcının ipucu
@@ -117,7 +128,7 @@ export function popover(at: DOMRect, content: HTMLElement, onclose?: () => void)
 export interface Item {
   label: string;
   icon?: IconNode;
-  swatch?: string;
+  swatch?: Color | null;
   hint?: string;
   checked?: boolean;
   danger?: boolean;
@@ -145,7 +156,7 @@ export function menu(at: DOMRect, items: (Item | null)[]) {
             it.run();
           },
         },
-        it.swatch ? h("span", { class: "dot", "data-color": it.swatch }) : it.icon && icon(it.icon, 16),
+        it.swatch !== undefined ? dot(it.swatch) : it.icon && icon(it.icon, 16),
         h("span", { class: "grow" }, it.label),
         it.hint && h("kbd", {}, it.hint),
       ),
@@ -160,6 +171,86 @@ export function menu(at: DOMRect, items: (Item | null)[]) {
   });
   popover(at, box);
   box.querySelector("button")?.focus();
+}
+
+// ---- Renk seçici ----
+
+/** Hazır renkler ve RGB ile özel renk. İşletim sisteminin renk penceresi yayında görüneceği için kullanılmaz. */
+export function colorField(now: Color | null, onpick: (c: Color | null, done: boolean) => void, live = false) {
+  let color = now;
+  const grid = h("div", { class: "swatches", role: "radiogroup", "aria-label": "Renk" });
+  const custom = h("div", { class: "rgb", hidden: !isHex(now) });
+  let hex = isHex(now) ? now : "#5a9cf5";
+
+  const draw = () =>
+    grid.replaceChildren(
+      ...[null, ...COLORS].map((c) =>
+        h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(c === color), "aria-label": c ? COLOR_NAMES[c] : "Renksiz", "data-tip": c ? COLOR_NAMES[c] : "Renksiz",
+          onclick: () => {
+            color = c;
+            custom.hidden = true;
+            draw();
+            onpick(c, true);
+          } }, dot(c))),
+      h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(isHex(color)), "aria-label": "Özel renk", "data-tip": "Özel renk",
+        onclick: () => {
+          custom.hidden = false;
+          pickHex();
+          custom.querySelector("input")?.focus();
+        } }, h("span", { class: "dot rainbow" })),
+    );
+
+  const pickHex = () => {
+    if (!live) return;
+    color = hex;
+    draw();
+    onpick(hex, false);
+  };
+  const preview = dot(hex);
+  const code = h("input", { type: "text", class: "field", "aria-label": "Renk kodu", maxlength: 7, spellcheck: "false", autocomplete: "off" });
+  const channels = ["Kırmızı", "Yeşil", "Mavi"].map((name, i) => {
+    const props = { min: 0, max: 255, step: 1 };
+    const range = h("input", { type: "range", ...props, "aria-label": name });
+    const number = h("input", { type: "number", class: "field", ...props, "aria-label": `${name} değeri` });
+    const change = (value: string) => {
+      const v = Math.max(0, Math.min(255, Math.round(Number(value) || 0)));
+      hex = `#${[0, 1, 2].map((k) => (k === i ? v.toString(16).padStart(2, "0") : hex.slice(1 + k * 2, 3 + k * 2))).join("")}`;
+      sync();
+      pickHex();
+    };
+    range.addEventListener("input", () => change(range.value));
+    number.addEventListener("change", () => change(number.value));
+    return { row: h("label", { class: "channel" }, h("span", {}, name), range, number), range, number, at: 1 + i * 2 };
+  });
+  const sync = () => {
+    for (const c of channels) c.range.value = c.number.value = String(parseInt(hex.slice(c.at, c.at + 2), 16));
+    code.value = hex;
+    setColor(preview, hex);
+  };
+  code.addEventListener("input", () => {
+    const v = code.value.startsWith("#") ? code.value : `#${code.value}`;
+    if (!isHex(v)) return;
+    hex = v.toLowerCase();
+    const caret = code.selectionStart;
+    sync();
+    code.setSelectionRange(caret, caret);
+    pickHex();
+  });
+  sync();
+  custom.append(
+    ...channels.map((c) => c.row),
+    h("div", { class: "rgb-end" }, preview, code, !live && h("button", { type: "button", class: "btn small primary", onclick: () => onpick(hex, true) }, "Uygula")),
+  );
+  draw();
+  return h("div", { class: "color-field" }, grid, custom);
+}
+
+export function pickColor(at: DOMRect, now: Color | null, run: (c: Color | null) => void) {
+  popover(at, h("div", { class: "form" }, colorField(now, (c, done) => {
+    if (!done) return;
+    closePopover();
+    run(c);
+  })));
 }
 
 // ---- Pencere içi soru kutusu ----
