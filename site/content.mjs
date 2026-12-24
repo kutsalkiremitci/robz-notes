@@ -14,11 +14,11 @@ export default {
     scene: {
       you: "Senin ekranın", them: "Yayında görünen", slider: "Senin ekranınla yayında görünen arasındaki çizgi",
       note: "Temsilî oyun sahnesi, gerçek uygulama penceresi. Çizgiyi sürükle.",
-      group: "Ne gizlensin?", pane: "Bu sayfa yayında gizli",
+      group: "Yayında ne gizli?", pane: "Bu sayfa yayında gizli",
       modes: [
-        ["app", "Tüm uygulama", "Pencere yayında hiç yok. Hangi sayfayı açtığın fark etmez."],
-        ["page", "Seçtiğim sayfalar", "Pencere yayında görünür. Gizlediğin sayfanın başlığı listede kalır, içeriğini yalnızca sen görürsün."],
-        ["off", "Gizleme kapalı", "Notlarını izleyenlere göstermek istediğinde. Herkes her şeyi görür."],
+        ["app", "Pencere gizli", "Kapak kapalı. Pencere yayında hiç yok, hangi sayfayı açtığın fark etmez."],
+        ["page", "Yalnızca sayfa gizli", "Kapak açık, pencere yayında görünür. “Yayında gizle” dediğin sayfanın başlığı listede kalır, içeriğini yine yalnızca sen görürsün."],
+        ["off", "Hiçbiri gizli değil", "Kapak açık ve gizlemediğin bir sayfa önünde. Notlarını izleyenlere göstermek istediğinde böyle aç."],
       ],
       windowAlt: "Robz Notes penceresi: solda kategoriler, ortada sayfa listesi, sağda üstü örtülü şifrelerle Valorant hesapları sayfası",
     },
@@ -96,11 +96,11 @@ export default {
     scene: {
       you: "Your screen", them: "What the stream shows", slider: "Line between your screen and what the stream shows",
       note: "Illustrated game scene, real app window. Drag the line.",
-      group: "What should be hidden?", pane: "This page is hidden on stream",
+      group: "What is hidden on stream?", pane: "This page is hidden on stream",
       modes: [
-        ["app", "Whole app", "The window isn't in the stream at all, whichever page you open."],
-        ["page", "Pages I choose", "The window stays in the stream. A hidden page keeps its title in the list, but only you see what's in it."],
-        ["off", "Hiding off", "For when you want to show your notes. Everyone sees everything."],
+        ["app", "Window hidden", "The shutter is closed. The window isn't in the stream at all, whichever page you open."],
+        ["page", "Only the page hidden", "The shutter is open and the window is in the stream. A page you marked “Hide on stream” keeps its title in the list, but still only you see what's in it."],
+        ["off", "Nothing hidden", "The shutter is open with a page you haven't hidden. This is how you show your notes to viewers."],
       ],
       windowAlt: "The Robz Notes window: categories on the left, the page list in the middle, a page of game accounts with covered passwords on the right",
     },
