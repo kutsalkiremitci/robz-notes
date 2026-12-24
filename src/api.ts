@@ -58,7 +58,6 @@ export interface Settings {
   language: "" | Lang;
   theme: "dark" | "light" | "system";
   shield: boolean;
-  scope: "app" | "page";
   curtain: boolean;
   alwaysOnTop: boolean;
   shortcut: string;

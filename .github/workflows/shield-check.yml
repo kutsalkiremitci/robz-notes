@@ -1,0 +1,39 @@
+# Gizlemeyi gerçek bir Windows'ta, yakalanan görüntüdeki noktalara bakarak dener.
+name: Shield check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["fix/page-hiding*", "release/*"]
+    paths-ignore: ["**.md", "site/**", "docs/**", "assets/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shield-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pip install -q pillow numpy dxcam windows-capture
+      - run: npm ci
+      - run: npx tauri build --bundles nsis
+      - name: Gizlemeyi dene
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python .github/shield-check.py src-tauri/target/release/bundle/nsis/*-setup.exe

@@ -80,10 +80,9 @@ const paneTests = {
     await keys(ENTER);
     await type("cokgizli");
     await saved();
-    await keys(CTRL, ",");
-    await click(".segments button", "Seçtiğim sayfalar");
-    await until("kapsam", `return document.querySelector('[data-key=scope-page]').ariaChecked === "true"`);
-    await click(".settings button", "Kapat");
+    // Kapak açıkken (pencere yayındayken) gizlenen sayfa da panele geçmeli.
+    await click(".shutter");
+    await until("kapak", `return document.querySelector(".shutter").ariaChecked === "false"`);
     await click(".page-actions button", "Bu sayfayı yayında gizle");
     await until("yer tutucu", `return document.querySelector(".empty").innerText.includes("Bu sayfa yayında gizli")`);
     await sleep(1500);
@@ -293,8 +292,8 @@ const appTests = {
   },
   async "sayfa bazlı gizleme seçilir"() {
     await keys(CTRL, ",");
-    await click(".segments button", "Seçtiğim sayfalar");
-    await until("kapsam", `return document.querySelector('[data-key=scope-page]').ariaChecked === "true"`);
+    await click("[data-key=shield]");
+    await until("pencere yayında", `return document.querySelector("[data-key=shield]").ariaChecked === "false"`);
     await sleep(200);
     await shot("4-ayarlar");
     await click(".settings button", "Kapat");

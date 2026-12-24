@@ -118,15 +118,10 @@ export function settingsPanel(host: Host): HTMLElement {
     button(label, detail, action, () => void run().then(loadVault, fail));
 
   function draw() {
-    const s = host.get();
     const active = document.activeElement?.getAttribute("data-key");
     content.replaceChildren(
       section(t("Yayında gizleme"),
-        toggle(t("Notları yayında gizle"), t("Sen görmeye devam edersin, yayını izleyenler görmez."), "shield"),
-        s.shield && choice(t("Ne gizlensin?"), s.scope === "app"
-          ? t("Pencere hangi sayfa açık olursa olsun gizlenir.")
-          : t("Pencere yayında görünür. Gizlediğin sayfanın içeriğini yalnızca sen görürsün, izleyen başlığını ve “Bu sayfa yayında gizli” yazısını görür."),
-          "scope", [["app", t("Tüm uygulama")], ["page", t("Seçtiğim sayfalar")]]),
+        toggle(t("Tüm uygulamayı yayında gizle"), t("Kapalıyken pencere yayında görünür, gizlediğin sayfaların içeriği yine görünmez. Bir sayfayı gizlemek için sayfa menüsünden “Yayında gizle”yi seç."), "shield"),
         h("p", { class: "note" }, shieldNote()),
         h("p", { class: "note" }, t("Dosya seçme pencereleri işletim sistemine aittir ve yayında görünür.")),
         toggle(t("Başka pencereye geçince ört"), t("Notların üstü kapanır, pencereye tıklayınca açılır."), "curtain")),

@@ -29,7 +29,7 @@ function bridge({ notes, categories, settings, last, lang }) {
   const summary = ({ doc, ...rest }) => rest;
   const find = (id) => notes.find((n) => n.id === id);
   const shield = (id) => {
-    const want = settings.shield && (settings.scope === "app" || !!find(id)?.hidden);
+    const want = settings.shield || !!find(id)?.hidden;
     return { want, active: want, support: "full" };
   };
   const commands = {
@@ -60,7 +60,7 @@ function bridge({ notes, categories, settings, last, lang }) {
 }
 
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: "chrome" });
-const base = { theme: "dark", shield: true, scope: "app", curtain: false, alwaysOnTop: false, shortcut: "Ctrl+Shift+Space", textSize: 17, trashDays: 30, language: "", checkUpdates: true, lockAfter: 5 };
+const base = { theme: "dark", shield: true, curtain: false, alwaysOnTop: false, shortcut: "Ctrl+Shift+Space", textSize: 17, trashDays: 30, language: "", checkUpdates: true, lockAfter: 5 };
 
 async function shot(lang, name, { last, settings = {}, size = [1120, 740], act } = {}) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, locale: lang === "tr" ? "tr-TR" : "en-GB", timezoneId: "Europe/Istanbul" });
@@ -84,8 +84,8 @@ async function shot(lang, name, { last, settings = {}, size = [1120, 740], act }
 async function all(lang) {
   await shot(lang, "01-gizli-sayfa", { last: "valorant" });
   // Sitedeki karşılaştırma: diğer iki gizleme seçeneğinde kapak farklı görünür
-  await shot(lang, "07-secili-sayfa", { last: "valorant", settings: { scope: "page" } });
-  await shot(lang, "08-gizleme-kapali", { last: "valorant", settings: { shield: false } });
+  await shot(lang, "07-secili-sayfa", { last: "valorant", settings: { shield: false } });
+  await shot(lang, "08-gizleme-kapali", { last: "plan", settings: { shield: false } });
   await shot(lang, "02-yayin-plani", { last: "plan" });
   await shot(lang, "03-hizli-gecis", { last: "plan", act: async (p) => {
     await p.keyboard.press("Control+p");
