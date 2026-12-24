@@ -117,7 +117,7 @@ export function vaultFlows(settle: () => Promise<void>) {
   const unlock = () =>
     guarded(async () => {
       const secret = passwordField(t("Parola"));
-      const state = await ask(t("Kilidi aç"), [t("Parolanı unuttuysan kurtarma kodlarından birini yaz.")], [secret], t("Kilidi aç"), () => api.vaultUnlock(secret.value));
+      const state = await ask(t("Kilit parolanı gir"), [t("Bütün kilitli sayfalar aynı parolayı kullanır."), t("Parolanı unuttuysan kurtarma kodlarından birini yaz.")], [secret], t("Devam et"), () => api.vaultUnlock(secret.value));
       return state;
     }, settle);
 
