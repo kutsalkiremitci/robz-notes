@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discord
+    url: https://discord.gg/UyyEn7SHm4
+    about: Free help with setup and use, in Turkish or English. / Kurulum ve kullanım için ücretsiz destek.
+  - name: Security report / Güvenlik bildirimi
+    url: https://github.com/kutsalkiremitci/robz-notes/security/policy
+    about: Please do not post security problems in public issues. / Güvenlik sorunlarını herkese açık yazma.
