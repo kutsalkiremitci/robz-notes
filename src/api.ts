@@ -1,16 +1,25 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type { JSONContent } from "@tiptap/core";
 
-export const COLORS = ["red", "orange", "yellow", "green", "blue", "purple"] as const;
-export type Color = (typeof COLORS)[number];
-export const COLOR_NAMES: Record<Color, string> = {
+export const COLOR_NAMES = {
   red: "Kırmızı",
   orange: "Turuncu",
   yellow: "Sarı",
+  lime: "Fıstık yeşili",
   green: "Yeşil",
+  teal: "Turkuaz",
+  cyan: "Camgöbeği",
   blue: "Mavi",
+  indigo: "Çivit",
   purple: "Mor",
-};
+  pink: "Pembe",
+  gray: "Gri",
+} as const;
+/** Hazır bir renk adı ya da `#rrggbb`. */
+export type Color = string;
+export const COLORS = Object.keys(COLOR_NAMES) as (keyof typeof COLOR_NAMES)[];
+export const isHex = (c: unknown): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+export const isColor = (c: unknown): c is Color => isHex(c) || (COLORS as unknown[]).includes(c);
 
 export interface Summary {
   id: string;
@@ -21,6 +30,10 @@ export interface Summary {
   starred: boolean;
   pinned: boolean;
   hidden: boolean;
+  /** Kısa açıklama listede hiç gösterilmez. */
+  quiet: boolean;
+  parent: string | null;
+  position: number;
   created: number;
   updated: number;
   trashed: number | null;
@@ -66,7 +79,7 @@ export interface Boot {
 export type Patch =
   | { field: "category"; value: string | null }
   | { field: "color"; value: Color | null }
-  | { field: "starred" | "pinned" | "hidden" | "trashed"; value: boolean };
+  | { field: "starred" | "pinned" | "hidden" | "quiet" | "trashed"; value: boolean };
 
 export interface Rect {
   x: number;
@@ -84,7 +97,9 @@ export const api = {
   list: () => invoke<Summary[]>("list_notes"),
   open: (id: string) => invoke<Note>("open_note", { id }),
   settleShield: (id: string | null) => invoke<ShieldStatus>("settle_shield", { id }),
-  create: (category: string | null) => invoke<Summary>("create_note", { category }),
+  create: (category: string | null, parent: string | null = null) => invoke<Summary>("create_note", { category, parent }),
+  moveChild: (id: string, right: boolean) => invoke<void>("move_child", { id, right }),
+  detachChild: (id: string) => invoke<Summary>("detach_child", { id }),
   save: (id: string, title: string, doc: JSONContent) => invoke<Summary>("save_note", { id, title, doc }),
   patch: (id: string, patch: Patch) => invoke<Summary>("patch_note", { id, patch }),
   purge: (id: string | null) => invoke<void>("purge_trash", { id }),
