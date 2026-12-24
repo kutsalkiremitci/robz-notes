@@ -1,12 +1,14 @@
 //! Notların yerel SQLite deposu. Arayüzden ve işletim sisteminden bağımsızdır.
 
-use crate::lang::t;
+use crate::{
+    lang::t,
+    vault::{Key, Opened, Vault},
+};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type Res<T> = Result<T, String>;
@@ -59,6 +61,8 @@ pub struct Summary {
     pub hidden: bool,
     /// Kısa açıklama listede hiç gösterilmez; yayınla ilgisi yoktur.
     pub quiet: bool,
+    /// Parolayla kilitli; alt sayfalar üst sayfanın kilidini paylaşır.
+    pub locked: bool,
     pub created: i64,
     pub updated: i64,
     pub trashed: Option<i64>,
@@ -70,6 +74,7 @@ pub struct Summary {
 pub struct Note {
     #[serde(flatten)]
     pub summary: Summary,
+    /// Kilitli sayfanın anahtarı yoksa `null`.
     pub doc: Value,
 }
 
@@ -90,6 +95,7 @@ pub enum Patch {
     Pinned(bool),
     Hidden(bool),
     Quiet(bool),
+    Locked(bool),
     Trashed(bool),
 }
 
@@ -102,6 +108,9 @@ struct Bundle {
     categories: Vec<Category>,
     #[serde(default)]
     images: Vec<BundleImage>,
+    /// Kilitli sayfaların kasaları; açmak için yine parola ya da kurtarma kodu gerekir.
+    #[serde(default)]
+    vaults: Vec<Vault>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -122,6 +131,8 @@ struct BundleNote {
     #[serde(default)]
     quiet: bool,
     #[serde(default)]
+    locked: bool,
+    #[serde(default)]
     parent: Option<String>,
     #[serde(default)]
     position: i64,
@@ -133,6 +144,9 @@ struct BundleNote {
 struct BundleImage {
     id: String,
     data: String,
+    /// Kilitliyse kasasının kimliği ve resmin türü.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sealed: Option<(String, String)>,
 }
 
 /// Türkçe harfleri de eşleyen arama biçimi: "IŞIK", "ışık" ve "isik" aynı olur.
@@ -202,6 +216,33 @@ fn image_ids(doc: &Value, out: &mut HashSet<String>) {
     }
 }
 
+/// Kilitli içerik `{"type":"sealed"}` olarak saklanır. Resim kimlikleri açıkta kalır ki temizlik onları silmesin.
+const SEALED: &str = "sealed";
+
+fn seal_doc(vault: &str, key: &Key, doc: &Value) -> Res<Value> {
+    let mut images = HashSet::new();
+    image_ids(doc, &mut images);
+    let data = key.seal(doc.to_string().as_bytes()).ok_or(LOCK_FAILED)?;
+    let images: Vec<Value> = images.iter().map(|id| json!({"type":"image","attrs":{"asset":id}})).collect();
+    Ok(json!({"type": SEALED, "vault": vault, "data": B64.encode(data), "content": images}))
+}
+
+const LOCK_FAILED: &str = "encryption failed";
+
+/// Arayüzün tanıdığı işaret: sayfa için önce kasa açılmalı.
+pub const NEEDS_UNLOCK: &str = "locked";
+
+const MIMES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+const MIN_PASSWORD: usize = 8;
+
+fn check_password(p: &str) -> Res<()> {
+    if p.chars().count() < MIN_PASSWORD {
+        return Err(t("Parola en az 8 karakter olmalı.", "The password needs at least 8 characters.").into());
+    }
+    Ok(())
+}
+
 fn image_mime(b: &[u8]) -> Option<&'static str> {
     if b.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some("image/png")
@@ -218,7 +259,7 @@ fn image_mime(b: &[u8]) -> Option<&'static str> {
 
 const SELECT: &str = "SELECT n.id, n.title, substr(n.body, 1, 400), n.category, n.color, n.starred, n.pinned,
     max(n.hidden, coalesce(p.hidden, 0)), n.created, n.updated, n.trashed,
-    max(n.quiet, coalesce(p.quiet, 0)), n.parent, n.position
+    max(n.quiet, coalesce(p.quiet, 0)), n.parent, n.position, max(n.locked, coalesce(p.locked, 0))
     FROM notes n LEFT JOIN notes p ON p.id = n.parent";
 
 fn summary(r: &Row) -> rusqlite::Result<Summary> {
@@ -241,6 +282,7 @@ fn summary(r: &Row) -> rusqlite::Result<Summary> {
         pinned: r.get(6)?,
         hidden,
         quiet,
+        locked: r.get(14)?,
         parent: r.get(12)?,
         position: r.get(13)?,
         created: r.get(8)?,
@@ -249,16 +291,25 @@ fn summary(r: &Row) -> rusqlite::Result<Summary> {
     })
 }
 
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultState {
+    pub exists: bool,
+    pub unlocked: bool,
+    pub codes_left: usize,
+    /// Kurtarma koduyla açıldı; yeni parola seçilene kadar eskisi sorulmaz.
+    pub recovered: bool,
+}
+
 pub struct Store {
     db: Connection,
+    /// Açık kasaların anahtarları. Kilitlenince bellekten silinir.
+    keys: HashMap<String, Key>,
+    recovered: bool,
 }
 
 impl Store {
-    pub fn open(path: &Path) -> Res<Self> {
-        Self::init(Connection::open(path).map_err(err)?)
-    }
-
-    fn init(db: Connection) -> Res<Self> {
+    pub fn open(db: Connection) -> Res<Self> {
         db.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
@@ -284,13 +335,16 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS notes_updated ON notes(updated DESC);
              CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL);
+             CREATE TABLE IF NOT EXISTS vaults (id TEXT PRIMARY KEY, json TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
         )
         .map_err(err)?;
-        let store = Self { db };
-        store.add_column("parent", "TEXT REFERENCES notes(id) ON DELETE CASCADE")?;
-        store.add_column("position", "INTEGER NOT NULL DEFAULT 0")?;
-        store.add_column("quiet", "INTEGER NOT NULL DEFAULT 0")?;
+        let store = Self { db, keys: HashMap::new(), recovered: false };
+        store.add_column("notes", "locked", "INTEGER NOT NULL DEFAULT 0")?;
+        store.add_column("images", "sealed", "TEXT")?;
+        store.add_column("notes", "parent", "TEXT REFERENCES notes(id) ON DELETE CASCADE")?;
+        store.add_column("notes", "position", "INTEGER NOT NULL DEFAULT 0")?;
+        store.add_column("notes", "quiet", "INTEGER NOT NULL DEFAULT 0")?;
         store
             .db
             .execute_batch("CREATE INDEX IF NOT EXISTS notes_parent ON notes(parent)")
@@ -299,14 +353,14 @@ impl Store {
     }
 
     /// 0.1.0 öncesi veritabanlarını yeni sütunlarla tamamlar.
-    fn add_column(&self, name: &str, kind: &str) -> Res<()> {
+    fn add_column(&self, table: &str, name: &str, kind: &str) -> Res<()> {
         let exists: bool = self
             .db
-            .query_row("SELECT count(*) FROM pragma_table_info('notes') WHERE name = ?1", [name], |r| r.get(0))
+            .query_row("SELECT count(*) FROM pragma_table_info(?1) WHERE name = ?2", [table, name], |r| r.get(0))
             .map_err(err)?;
         if !exists {
             self.db
-                .execute_batch(&format!("ALTER TABLE notes ADD COLUMN {name} {kind}"))
+                .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {name} {kind}"))
                 .map_err(err)?;
         }
         Ok(())
@@ -352,7 +406,222 @@ impl Store {
             .db
             .query_row("SELECT doc FROM notes WHERE id = ?1", [id], |r| r.get(0))
             .map_err(err)?;
-        Ok(Note { summary, doc: serde_json::from_str(&doc).map_err(err)? })
+        let doc = self.unseal_doc(serde_json::from_str(&doc).map_err(err)?)?;
+        Ok(Note { summary, doc })
+    }
+
+    // ---- Kilitli sayfalar ----
+
+    /// Anahtarı olmayan kilitli içerik `null` olur; bozuk içerik hatadır.
+    fn unseal_doc(&self, doc: Value) -> Res<Value> {
+        if doc["type"] != SEALED {
+            return Ok(doc);
+        }
+        let Some(key) = doc["vault"].as_str().and_then(|v| self.keys.get(v)) else { return Ok(Value::Null) };
+        let data = B64.decode(doc["data"].as_str().unwrap_or("")).map_err(err)?;
+        let plain = key.open(&data).ok_or(t("Kilitli sayfanın içeriği bozulmuş.", "The locked page's content is damaged."))?;
+        serde_json::from_slice(&plain).map_err(err)
+    }
+
+    /// Yeni içeriğin mühürleneceği kasa: kullanıcının kendi kasası.
+    fn main_vault(&self) -> Res<Option<Vault>> {
+        let Some(id) = self.kv_get("vault")? else { return Ok(None) };
+        self.vault(&id)
+    }
+
+    fn vault(&self, id: &str) -> Res<Option<Vault>> {
+        let text: Option<String> = self
+            .db
+            .query_row("SELECT json FROM vaults WHERE id = ?1", [id], |r| r.get(0))
+            .optional()
+            .map_err(err)?;
+        text.map(|j| serde_json::from_str(&j).map_err(err)).transpose()
+    }
+
+    fn vaults(&self) -> Res<Vec<Vault>> {
+        let mut q = self.db.prepare("SELECT json FROM vaults").map_err(err)?;
+        let rows = q.query_map([], |r| r.get::<_, String>(0)).map_err(err)?;
+        rows.map(|j| serde_json::from_str(&j.map_err(err)?).map_err(err)).collect()
+    }
+
+    fn put_vault(&self, v: &Vault) -> Res<()> {
+        self.db
+            .execute(
+                "INSERT INTO vaults VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET json = ?2",
+                [&v.id, &serde_json::to_string(v).map_err(err)?],
+            )
+            .map(drop)
+            .map_err(err)
+    }
+
+    fn main_key(&self) -> Res<(Vault, Key)> {
+        let vault = self.main_vault()?.ok_or(NEEDS_UNLOCK)?;
+        let key = self.keys.get(&vault.id).cloned().ok_or(NEEDS_UNLOCK)?;
+        Ok((vault, key))
+    }
+
+    pub fn vault_state(&self) -> Res<VaultState> {
+        let main = self.main_vault()?;
+        Ok(VaultState {
+            exists: main.is_some(),
+            unlocked: main.as_ref().is_some_and(|v| self.keys.contains_key(&v.id)),
+            codes_left: main.map_or(0, |v| v.codes_left()),
+            recovered: self.recovered,
+        })
+    }
+
+    /// Kasayı kurar ve yalnızca bir kez gösterilecek kurtarma kodlarını döndürür.
+    pub fn create_vault(&mut self, password: &str) -> Res<Vec<String>> {
+        if self.main_vault()?.is_some() {
+            return Err(t("Kilit parolası zaten var.", "There is already a lock password.").into());
+        }
+        check_password(password)?;
+        let (vault, key, codes) = Vault::create(password).ok_or(LOCK_FAILED)?;
+        self.put_vault(&vault)?;
+        self.kv_set("vault", &vault.id)?;
+        self.keys.insert(vault.id, key);
+        Ok(codes)
+    }
+
+    /// Parola ya da kurtarma kodu. İçe aktarılan yedeklerin kasaları da aynı kutudan açılır.
+    pub fn unlock(&mut self, secret: &str) -> Res<VaultState> {
+        let main = self.kv_get("vault")?;
+        let mut opened = false;
+        for mut v in self.vaults()? {
+            if self.keys.contains_key(&v.id) {
+                continue;
+            }
+            let Some((key, how)) = v.open(secret) else { continue };
+            opened = true;
+            let is_main = main.as_ref() == Some(&v.id);
+            if how == Opened::ByCode {
+                self.put_vault(&v)?;
+                self.recovered |= is_main;
+            }
+            self.keys.insert(v.id, key);
+        }
+        if !opened {
+            return Err(t("Parola ya da kurtarma kodu yanlış.", "Wrong password or recovery code.").into());
+        }
+        self.vault_state()
+    }
+
+    pub fn any_open(&self) -> bool {
+        !self.keys.is_empty()
+    }
+
+    pub fn lock(&mut self) {
+        self.keys.clear();
+        self.recovered = false;
+    }
+
+    /// Kurtarma koduyla açılmadıysa eski parola doğrulanır.
+    fn confirm(&self, vault: &Vault, password: &str) -> Res<()> {
+        match vault.clone().open(password) {
+            Some((_, Opened::ByPassword)) => Ok(()),
+            _ => Err(t("Parola yanlış.", "Wrong password.").into()),
+        }
+    }
+
+    pub fn change_password(&mut self, old: &str, new: &str) -> Res<()> {
+        let (mut vault, key) = self.main_key()?;
+        check_password(new)?;
+        if !self.recovered {
+            self.confirm(&vault, old)?;
+        }
+        vault.set_password(&key, new).ok_or(LOCK_FAILED)?;
+        self.put_vault(&vault)?;
+        self.recovered = false;
+        Ok(())
+    }
+
+    /// Eski kodların tümü geçersiz olur.
+    pub fn renew_codes(&mut self, password: &str) -> Res<Vec<String>> {
+        let (mut vault, key) = self.main_key()?;
+        self.confirm(&vault, password)?;
+        let codes = vault.renew_codes(&key).ok_or(LOCK_FAILED)?;
+        self.put_vault(&vault)?;
+        Ok(codes)
+    }
+
+    fn root_locked(&self, id: &str) -> Res<bool> {
+        self.db
+            .query_row("SELECT locked FROM notes WHERE id = ?1", [self.root_of(id)?], |r| r.get(0))
+            .map_err(err)
+    }
+
+    /// Sayfayı alt sayfalarıyla kilitler ya da kilidini kaldırır. Yarıda kalırsa hiçbiri değişmez.
+    fn set_locked(&self, id: &str, locked: bool) -> Res<()> {
+        self.main_key()?;
+        let root = self.root_of(id)?;
+        let mut q = self.db.prepare("SELECT id FROM notes WHERE id = ?1 OR parent = ?1").map_err(err)?;
+        let ids: Vec<String> = q.query_map([&root], |r| r.get(0)).and_then(Iterator::collect).map_err(err)?;
+        let tx = self.db.unchecked_transaction().map_err(err)?;
+        // Ayrı ayrı kilitlenmiş alt sayfa kalmasın; kilit üst sayfadadır.
+        tx.execute("UPDATE notes SET locked = (id = ?1 AND ?2) WHERE id = ?1 OR parent = ?1", params![root, locked])
+            .map_err(err)?;
+        for id in ids {
+            let Note { summary, doc } = self.get(&id)?;
+            if doc.is_null() {
+                return Err(NEEDS_UNLOCK.into());
+            }
+            self.write_doc(&id, &summary.title, &doc, locked)?;
+        }
+        tx.commit().map_err(err)
+    }
+
+    /// İçeriği kilit durumuna göre açık ya da mühürlü yazar.
+    fn write_doc(&self, id: &str, title: &str, doc: &Value, locked: bool) -> Res<()> {
+        let (stored, body) = if locked {
+            let (vault, key) = self.main_key()?;
+            (seal_doc(&vault.id, &key, doc)?, String::new())
+        } else {
+            (doc.clone(), doc_text(doc))
+        };
+        self.db
+            .prepare_cached("UPDATE notes SET title = ?2, doc = ?3, body = ?4, search = ?5 WHERE id = ?1")
+            .and_then(|mut q| q.execute(params![id, title, stored.to_string(), body, fold(&format!("{title}\n{body}"))]))
+            .map_err(err)?;
+        self.settle_images(doc, locked)
+    }
+
+    /// Yalnızca kilitli sayfalarda kullanılan resimler mühürlenir; açık bir sayfada da duran resim açık kalır.
+    fn settle_images(&self, doc: &Value, locked: bool) -> Res<()> {
+        let mut ids = HashSet::new();
+        image_ids(doc, &mut ids);
+        for id in ids {
+            let sealed: Option<Option<String>> = self
+                .db
+                .query_row("SELECT sealed FROM images WHERE id = ?1", [&id], |r| r.get(0))
+                .optional()
+                .map_err(err)?;
+            let Some(sealed) = sealed else { continue };
+            if locked && sealed.is_none() {
+                let shared: bool = self
+                    .db
+                    .query_row(
+                        "SELECT count(*) FROM notes WHERE instr(doc, ?1) > 0 AND json_extract(doc, '$.type') <> 'sealed'",
+                        [&id],
+                        |r| r.get(0),
+                    )
+                    .map_err(err)?;
+                if shared {
+                    continue;
+                }
+                let (vault, key) = self.main_key()?;
+                let Some((_, data)) = self.image(&id)? else { continue };
+                let data = key.seal(&data).ok_or(LOCK_FAILED)?;
+                self.db
+                    .execute("UPDATE images SET data = ?2, sealed = ?3 WHERE id = ?1", params![id, data, vault.id])
+                    .map_err(err)?;
+            } else if !locked && sealed.is_some() {
+                let Some((_, data)) = self.image(&id)? else { continue };
+                self.db
+                    .execute("UPDATE images SET data = ?2, sealed = NULL WHERE id = ?1", params![id, data])
+                    .map_err(err)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn is_hidden(&self, id: &str) -> Res<bool> {
@@ -382,6 +651,10 @@ impl Store {
     /// Üst sayfanın sonuna boş bir alt sayfa ekler. Tek düzey vardır: alt sayfanın altı üst sayfaya eklenir.
     pub fn create_child(&self, of: &str, doc: &Value) -> Res<Summary> {
         let root = self.root_of(of)?;
+        let locked = self.root_locked(&root)?;
+        if locked {
+            self.main_key()?;
+        }
         let child = self.create("", doc, None)?;
         self.db
             .execute(
@@ -390,6 +663,9 @@ impl Store {
                 [&child.id, &root],
             )
             .map_err(err)?;
+        if locked {
+            self.write_doc(&child.id, "", doc, true)?;
+        }
         self.summary(&child.id)
     }
 
@@ -430,8 +706,8 @@ impl Store {
     pub fn detach(&self, id: &str) -> Res<Summary> {
         self.db
             .execute(
-                "UPDATE notes SET (hidden, quiet, category) =
-                   (SELECT max(p.hidden, notes.hidden), max(p.quiet, notes.quiet), p.category FROM notes p WHERE p.id = notes.parent),
+                "UPDATE notes SET (hidden, quiet, locked, category) =
+                   (SELECT max(p.hidden, notes.hidden), max(p.quiet, notes.quiet), max(p.locked, notes.locked), p.category FROM notes p WHERE p.id = notes.parent),
                    parent = NULL, position = 0
                  WHERE id = ?1 AND parent IS NOT NULL",
                 [id],
@@ -442,15 +718,17 @@ impl Store {
 
     /// İçerik değişmediyse düzenlenme tarihine dokunmaz.
     pub fn save(&self, id: &str, title: &str, doc: &Value) -> Res<Summary> {
-        let body = doc_text(doc);
-        let search = fold(&format!("{title}\n{body}"));
-        self.db
-            .prepare_cached(
-                "UPDATE notes SET title = ?2, doc = ?3, body = ?4, search = ?5, updated = ?6
-                 WHERE id = ?1 AND (title <> ?2 OR doc <> ?3)",
-            )
-            .and_then(|mut q| q.execute(params![id, title, doc.to_string(), body, search, now()]))
-            .map_err(err)?;
+        let old = self.get(id)?;
+        if old.doc.is_null() {
+            return Err(NEEDS_UNLOCK.into());
+        }
+        if old.summary.title == title && old.doc == *doc {
+            return Ok(old.summary);
+        }
+        let tx = self.db.unchecked_transaction().map_err(err)?;
+        self.write_doc(id, title, doc, old.summary.locked)?;
+        tx.execute("UPDATE notes SET updated = ?2 WHERE id = ?1", params![id, now()]).map_err(err)?;
+        tx.commit().map_err(err)?;
         self.summary(id)
     }
 
@@ -471,6 +749,10 @@ impl Store {
             Patch::Quiet(v) => self
                 .db
                 .execute("UPDATE notes SET quiet = ?2 WHERE id = ?1", params![self.root_of(id)?, v]),
+            Patch::Locked(v) => {
+                self.set_locked(id, *v)?;
+                Ok(0)
+            }
             Patch::Trashed(v) => {
                 // Üst sayfası çöpteyken geri alınan alt sayfa kendi başına bir sayfa olur.
                 let orphan = !v && self.summary(&self.root_of(id)?)?.trashed.is_some() && self.root_of(id)? != id;
@@ -581,26 +863,48 @@ impl Store {
     }
 
     pub fn add_image(&self, data: &[u8]) -> Res<String> {
+        let id = new_id();
+        self.insert_image(&id, data)?;
+        Ok(id)
+    }
+
+    fn insert_image(&self, id: &str, data: &[u8]) -> Res<()> {
         if data.len() > MAX_IMAGE {
             return Err(t("Resim 25 MB'tan büyük. Daha küçük bir resim seç.", "The image is larger than 25 MB. Choose a smaller one.").into());
         }
         let mime = image_mime(data).ok_or(t("Bu dosya eklenemiyor. PNG, JPEG, GIF veya WebP seç.", "This file can't be added. Choose a PNG, JPEG, GIF or WebP."))?;
-        let id = new_id();
         self.db
-            .execute("INSERT INTO images VALUES (?1, ?2, ?3)", params![id, mime, data])
+            .execute("INSERT INTO images (id, mime, data) VALUES (?1, ?2, ?3)", params![id, mime, data])
             .map_err(err)?;
-        Ok(id)
+        Ok(())
     }
 
-    pub fn image(&self, id: &str) -> Res<Option<(String, Vec<u8>)>> {
+    /// Paketteki kimlik burada kullanılabilir mi?
+    fn is_free(&self, table: &str, id: &str) -> Res<bool> {
+        if uuid::Uuid::parse_str(id).map(|u| u.to_string()).ok().as_deref() != Some(id) {
+            return Ok(false);
+        }
         self.db
-            .query_row("SELECT mime, data FROM images WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
-            .optional()
+            .query_row(&format!("SELECT count(*) = 0 FROM {table} WHERE id = ?1"), [id], |r| r.get(0))
             .map_err(err)
     }
 
+    pub fn image(&self, id: &str) -> Res<Option<(String, Vec<u8>)>> {
+        let found: Option<(String, Vec<u8>, Option<String>)> = self
+            .db
+            .query_row("SELECT mime, data, sealed FROM images WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()
+            .map_err(err)?;
+        Ok(found.and_then(|(mime, data, sealed)| match sealed {
+            None => Some((mime, data)),
+            Some(vault) => Some((mime, self.keys.get(&vault)?.open(&data)?.to_vec())),
+        }))
+    }
+
     /// Verilen sayfaları alt sayfalarıyla paketler. `ids` boşsa çöp dışındaki her şeyi alır.
+    /// Yedekte kilitli sayfalar kilitli kalır; tek tek paylaşılan sayfa ise açılmış olarak gider.
     pub fn export(&self, ids: Option<&[String]>) -> Res<Vec<u8>> {
+        let backup = ids.is_none();
         let mut all = self.list()?;
         all.sort_by_key(|n| (n.parent.is_some(), n.position));
         let trashed: HashSet<String> = all.iter().filter(|n| n.trashed.is_some()).map(|n| n.id.clone()).collect();
@@ -614,7 +918,17 @@ impl Store {
         let ids: Vec<String> = all.into_iter().map(|n| n.id).collect();
         let (mut notes, mut used_images, mut used_cats) = (vec![], HashSet::new(), HashSet::new());
         for id in &ids {
-            let Note { summary: s, doc } = self.get(id)?;
+            let (s, doc) = if backup {
+                let raw: String =
+                    self.db.query_row("SELECT doc FROM notes WHERE id = ?1", [id], |r| r.get(0)).map_err(err)?;
+                (self.summary(id)?, serde_json::from_str(&raw).map_err(err)?)
+            } else {
+                let n = self.get(id)?;
+                (n.summary, n.doc)
+            };
+            if doc.is_null() {
+                return Err(NEEDS_UNLOCK.into());
+            }
             image_ids(&doc, &mut used_images);
             used_cats.extend(s.category.clone());
             notes.push(BundleNote {
@@ -627,6 +941,7 @@ impl Store {
                 pinned: s.pinned,
                 hidden: s.hidden,
                 quiet: s.quiet,
+                locked: backup && s.locked,
                 parent: s.parent.filter(|p| ids.contains(p)),
                 position: s.position,
                 created: s.created,
@@ -635,26 +950,38 @@ impl Store {
         }
         let mut images = vec![];
         for id in used_images {
-            if let Some((_, data)) = self.image(&id)? {
-                images.push(BundleImage { id, data: B64.encode(data) });
+            let sealed: Option<(String, Vec<u8>, String)> = self
+                .db
+                .query_row("SELECT sealed, data, mime FROM images WHERE id = ?1 AND sealed IS NOT NULL", [&id], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                })
+                .optional()
+                .map_err(err)?;
+            if let Some((vault, data, mime)) = sealed.filter(|_| backup) {
+                images.push(BundleImage { id, data: B64.encode(data), sealed: Some((vault, mime)) });
+            } else if let Some((_, data)) = self.image(&id)? {
+                images.push(BundleImage { id, data: B64.encode(data), sealed: None });
             }
         }
         let mut categories = self.categories()?;
         categories.retain(|c| used_cats.contains(&c.id));
-        serde_json::to_vec(&Bundle { format: FORMAT.into(), version: 1, notes, categories, images }).map_err(err)
+        let vaults = if notes.iter().any(|n| n.doc["type"] == SEALED) { self.vaults()? } else { vec![] };
+        // Eski sürümler kilitli sayfayı tanımaz; onu bozuk göstermek yerine güncelleme istesinler.
+        let version = if vaults.is_empty() { 1 } else { 2 };
+        serde_json::to_vec(&Bundle { format: FORMAT.into(), version, notes, categories, images, vaults }).map_err(err)
     }
 
-    /// Paketi yeni kimliklerle ekler; mevcut sayfaların üzerine asla yazmaz.
+    /// Paketi ekler; mevcut sayfaların üzerine asla yazmaz. Kimliği burada kullanılan sayfa yeni kimlik alır.
     pub fn import(&mut self, data: &[u8]) -> Res<Vec<String>> {
         let bundle: Bundle =
             serde_json::from_slice(data).map_err(|_| t("Bu dosya bir Robz Notes sayfası değil.", "This file isn't a Robz Notes page."))?;
         if bundle.format != FORMAT {
             return Err(t("Bu dosya bir Robz Notes sayfası değil.", "This file isn't a Robz Notes page.").into());
         }
-        if bundle.version != 1 {
+        if !(1..=2).contains(&bundle.version) {
             return Err(t("Bu dosya daha yeni bir Robz Notes sürümüyle kaydedilmiş. Uygulamayı güncelle.", "This file was saved with a newer version of Robz Notes. Update the app.").into());
         }
-        if bundle.notes.iter().any(|n| n.doc["type"] != "doc") {
+        if bundle.notes.iter().any(|n| n.doc["type"] != "doc" && !bundle.vaults.iter().any(|v| n.doc["type"] == SEALED && n.doc["vault"] == v.id.as_str())) {
             return Err(t("Dosyadaki bir sayfa okunamadı. Hiçbir şey eklenmedi.", "A page in the file couldn't be read. Nothing was added.").into());
         }
 
@@ -667,10 +994,33 @@ impl Store {
     }
 
     fn import_rows(&self, bundle: Bundle) -> Res<Vec<String>> {
+        for v in &bundle.vaults {
+            // Aynı kasa zaten varsa buradaki daha günceldir; yedekteki eski parola geri gelmesin.
+            if self.vault(&v.id)?.is_none() {
+                self.put_vault(v)?;
+            }
+        }
+        if let (None, Some(v)) = (self.kv_get("vault")?, bundle.vaults.first()) {
+            self.kv_set("vault", &v.id)?;
+        }
+        // Kilitli içeriğin içindeki kimlikler değiştirilemez; bu yüzden boştaysa eski kimlik korunur.
         let mut image_map = HashMap::new();
         for img in bundle.images {
             let data = B64.decode(&img.data).map_err(|_| t("Dosyadaki bir resim bozuk. Hiçbir şey eklenmedi.", "An image in the file is damaged. Nothing was added."))?;
-            image_map.insert(img.id, self.add_image(&data)?);
+            let id = if self.is_free("images", &img.id)? { img.id.clone() } else { new_id() };
+            match &img.sealed {
+                Some((vault, mime)) if MIMES.contains(&mime.as_str()) && data.len() <= MAX_IMAGE + 64 => {
+                    self.db
+                        .execute("INSERT OR IGNORE INTO images (id, mime, data, sealed) VALUES (?1, ?2, ?3, ?4)", params![img.id, mime, data, vault])
+                        .map_err(err)?;
+                    image_map.insert(img.id.clone(), img.id);
+                }
+                Some(_) => return Err(t("Dosyadaki bir resim bozuk. Hiçbir şey eklenmedi.", "An image in the file is damaged. Nothing was added.").into()),
+                None => {
+                    self.insert_image(&id, &data)?;
+                    image_map.insert(img.id, id);
+                }
+            }
         }
         let mut cat_map = HashMap::new();
         let existing = self.categories()?;
@@ -681,8 +1031,11 @@ impl Store {
             };
             cat_map.insert(c.id, id);
         }
-        let note_map: HashMap<String, String> =
-            bundle.notes.iter().map(|n| (n.id.clone(), new_id())).collect();
+        let mut note_map = HashMap::new();
+        for n in &bundle.notes {
+            let id = if self.is_free("notes", &n.id)? { n.id.clone() } else { new_id() };
+            note_map.insert(n.id.clone(), id);
+        }
 
         let (mut added, mut links) = (vec![], vec![]);
         for mut n in bundle.notes {
@@ -705,11 +1058,12 @@ impl Store {
                 }
             });
             let id = note_map[&n.id].clone();
-            let body = doc_text(&n.doc);
+            let sealed = n.doc["type"] == SEALED;
+            let body = if sealed { String::new() } else { doc_text(&n.doc) };
             self.db
                 .execute(
-                    "INSERT INTO notes (id, title, doc, body, search, category, color, starred, pinned, hidden, created, updated, quiet, position)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                    "INSERT INTO notes (id, title, doc, body, search, category, color, starred, pinned, hidden, created, updated, quiet, position, locked)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                     params![
                         id,
                         n.title,
@@ -724,7 +1078,8 @@ impl Store {
                         n.created,
                         n.updated,
                         n.quiet,
-                        n.position
+                        n.position,
+                        sealed
                     ],
                 )
                 .map_err(err)?;
@@ -750,11 +1105,139 @@ mod tests {
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\nrest";
 
     fn store() -> Store {
-        Store::init(Connection::open_in_memory().unwrap()).unwrap()
+        Store::open(Connection::open_in_memory().unwrap()).unwrap()
     }
 
     fn doc(text: &str) -> Value {
         json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":text}]}]})
+    }
+
+    fn image_doc(text: &str, asset: &str) -> Value {
+        json!({"type":"doc","content":[
+            {"type":"paragraph","content":[{"type":"text","text":text}]},
+            {"type":"image","attrs":{"asset":asset}}]})
+    }
+
+    fn raw(s: &Store) -> String {
+        let mut q = s.db.prepare("SELECT title || doc || body || search FROM notes UNION ALL SELECT hex(data) FROM images").unwrap();
+        let rows = q.query_map([], |r| r.get::<_, String>(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    }
+
+    #[test]
+    fn locked_pages_leave_nothing_readable() {
+        let mut s = store();
+        let img = s.add_image(PNG).unwrap();
+        let root = s.create("Hesaplar", &image_doc("cokgizli", &img), None).unwrap();
+        let child = s.create_child(&root.id, &doc("altgizli")).unwrap();
+        assert!(s.patch(&root.id, &Patch::Locked(true)).is_err(), "kasa olmadan kilitlenmez");
+        s.create_vault("uzun parola").unwrap();
+        assert!(s.patch(&root.id, &Patch::Locked(true)).unwrap().locked);
+        assert!(s.summary(&child.id).unwrap().locked);
+
+        // Açıkken okunur ve yazılır; içerik değişmediyse tarih oynamaz.
+        let kept = s.save(&child.id, "", &doc("altgizli")).unwrap().updated;
+        assert_eq!(s.save(&child.id, "", &doc("altgizli")).unwrap().updated, kept);
+        s.save(&child.id, "", &doc("altyeni")).unwrap();
+        let fresh = s.create_child(&root.id, &doc("ucuncu")).unwrap();
+        assert_eq!(s.image(&img).unwrap().unwrap().1, PNG);
+
+        for word in ["cokgizli", "altgizli", "altyeni", "ucuncu", "89504E47"] {
+            assert!(!raw(&s).contains(word), "{word}");
+        }
+        assert!(s.search("cokgizli").unwrap().is_empty() && s.search("hesaplar").unwrap().len() == 1);
+        assert!(s.list().unwrap().iter().all(|n| n.snippet.is_empty()));
+
+        s.lock();
+        assert!(s.get(&root.id).unwrap().doc.is_null() && s.image(&img).unwrap().is_none());
+        assert_eq!(s.save(&root.id, "x", &doc("üzerine")).unwrap_err(), NEEDS_UNLOCK);
+        assert!(s.create_child(&root.id, &doc("x")).is_err() && s.patch(&root.id, &Patch::Locked(false)).is_err());
+        assert!(s.export(Some(&[root.id.clone()])).is_err());
+        s.sweep_images().unwrap();
+        assert!(s.unlock("yanlış parola").is_err());
+
+        s.unlock("uzun parola").unwrap();
+        assert_eq!(s.get(&fresh.id).unwrap().doc, doc("ucuncu"));
+        // Ayrılan alt sayfa kilitli kalır.
+        assert!(s.detach(&child.id).unwrap().locked);
+        assert_eq!(s.get(&child.id).unwrap().doc, doc("altyeni"));
+        assert!(!s.patch(&root.id, &Patch::Locked(false)).unwrap().locked);
+        s.lock();
+        assert_eq!(s.get(&root.id).unwrap().doc, image_doc("cokgizli", &img));
+        assert_eq!(s.image(&img).unwrap().unwrap().1, PNG);
+        assert!(s.get(&child.id).unwrap().doc.is_null());
+    }
+
+    #[test]
+    fn image_also_used_in_an_open_page_stays_visible_there() {
+        let mut s = store();
+        s.create_vault("uzun parola").unwrap();
+        let img = s.add_image(PNG).unwrap();
+        s.create("açık", &image_doc("a", &img), None).unwrap();
+        let n = s.create("kilitli", &image_doc("b", &img), None).unwrap();
+        s.patch(&n.id, &Patch::Locked(true)).unwrap();
+        s.lock();
+        assert!(s.image(&img).unwrap().is_some());
+    }
+
+    #[test]
+    fn forgotten_password_is_replaced_with_a_code() {
+        let mut s = store();
+        let codes = s.create_vault("eski parola").unwrap();
+        let n = s.create("a", &doc("b"), None).unwrap();
+        s.patch(&n.id, &Patch::Locked(true)).unwrap();
+        assert!(s.change_password("yanlış", "yeni parola").is_err());
+        s.lock();
+        let state = s.unlock(&codes[0]).unwrap();
+        assert!(state.unlocked && state.recovered && state.codes_left == 4);
+        assert!(s.change_password("", "kısa").is_err());
+        s.change_password("", "yeni parola").unwrap();
+        assert!(s.change_password("", "başka parola").is_err(), "izin bir kez geçerlidir");
+        let fresh = s.renew_codes("yeni parola").unwrap();
+        s.lock();
+        for bad in ["eski parola", &codes[0], &codes[1]] {
+            assert!(s.unlock(bad).is_err());
+        }
+        s.unlock(&fresh[4]).unwrap();
+        assert_eq!(s.get(&n.id).unwrap().doc, doc("b"));
+    }
+
+    #[test]
+    fn backup_keeps_locks_and_opens_elsewhere() {
+        let mut a = store();
+        a.create_vault("birinci parola").unwrap();
+        let img = a.add_image(PNG).unwrap();
+        let root = a.create("Kilitli", &image_doc("cokgizli", &img), None).unwrap();
+        a.create_child(&root.id, &doc("altgizli")).unwrap();
+        a.patch(&root.id, &Patch::Locked(true)).unwrap();
+        let backup = a.export(None).unwrap();
+        let text = String::from_utf8_lossy(&backup);
+        assert!(!text.contains("cokgizli") && !text.contains("altgizli") && !text.contains(&B64.encode(PNG)));
+
+        // Kasası olmayan bilgisayar yedeğin kasasını, olan kendi kasasını kullanmayı sürdürür.
+        for own in [false, true] {
+            let mut b = store();
+            if own {
+                b.create_vault("ikinci parola").unwrap();
+                b.lock();
+            }
+            b.import(&backup).unwrap();
+            assert!(b.unlock("birinci parola").is_ok());
+            assert_eq!(b.vault_state().unwrap().unlocked, !own);
+            assert_eq!(b.get(&root.id).unwrap().doc, image_doc("cokgizli", &img));
+            assert_eq!(b.image(&img).unwrap().unwrap().1, PNG);
+            assert_eq!(b.list().unwrap().iter().filter(|n| n.locked).count(), 2);
+        }
+
+        // Aynı yere geri yüklemek var olanın üzerine yazmaz.
+        a.import(&backup).unwrap();
+        assert_eq!(a.list().unwrap().len(), 4);
+        assert!(a.list().unwrap().iter().all(|n| !a.get(&n.id).unwrap().doc.is_null()));
+
+        // Tek tek paylaşılan sayfa, açan kişinin parolası olmadan okunur.
+        let mut c = store();
+        let ids = c.import(&a.export(Some(&[root.id.clone()])).unwrap()).unwrap();
+        assert_eq!(c.get(&ids[0]).unwrap().doc, image_doc("cokgizli", &img));
     }
 
     #[test]
@@ -872,7 +1355,7 @@ mod tests {
              INSERT INTO notes (id, title, doc, created, updated) VALUES ('a', 'Eski', '{}', 1, 1);",
         )
         .unwrap();
-        let s = Store::init(db).unwrap();
+        let s = Store::open(db).unwrap();
         assert_eq!(s.list().unwrap()[0].title, "Eski");
         assert!(s.create_child("a", &doc("x")).is_ok());
     }

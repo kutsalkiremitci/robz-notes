@@ -1,20 +1,24 @@
+mod disk;
 mod lang;
 mod pane;
 mod shield;
 mod store;
 mod update;
+mod vault;
 
 use lang::t;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::{mpsc, Mutex, MutexGuard};
-use store::{Category, Note, Patch, Res, Store, Summary};
+use std::time::{Duration, Instant};
+use store::{Category, Note, Patch, Res, Store, Summary, VaultState};
 use tauri::{
     http, ipc::InvokeBody, AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
+use zeroize::Zeroizing;
 
 const EXT: &str = "robznote";
 
@@ -42,6 +46,8 @@ struct Settings {
     trash_days: u32,
     /// Açılışta ve günde bir yeni sürüm var mı diye GitHub'a bakılır.
     check_updates: bool,
+    /// Kilitli sayfalar kaç dakika kullanılmayınca kapanır. 0: uygulama kapanana kadar açık kalır.
+    lock_after: u32,
 }
 
 impl Default for Settings {
@@ -57,6 +63,7 @@ impl Default for Settings {
             text_size: 17,
             trash_days: 30,
             check_updates: true,
+            lock_after: 5,
         }
     }
 }
@@ -83,6 +90,9 @@ struct App {
     imported: Mutex<Vec<String>>,
     pane: Mutex<pane::Pane>,
     update: Mutex<Option<tauri_plugin_updater::Update>>,
+    /// Parola ya da kurtarma kodu ekrandayken pencere ayardan bağımsız gizlenir.
+    guard: Mutex<bool>,
+    used: Mutex<Instant>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -234,8 +244,80 @@ fn settle_shield(handle: AppHandle, app: State<App>, id: Option<String>) -> Res<
         Some(id) => lock(&app.store).is_hidden(id)?,
         None => false,
     };
-    let want = lock(&app.settings).wants_hidden(hidden, pane::works(app.support));
+    let want = *lock(&app.guard) || lock(&app.settings).wants_hidden(hidden, pane::works(app.support));
     set_shield(&handle, want)
+}
+
+/// `on: false` yalnızca işareti kaldırır; gerçek durumu ardından çağrılan `settle_shield` uygular.
+#[tauri::command(async)]
+fn guard_shield(handle: AppHandle, app: State<App>, on: bool) -> Res<()> {
+    *lock(&app.guard) = on;
+    if on {
+        set_shield(&handle, true)?;
+    }
+    Ok(())
+}
+
+// ---- Kilitli sayfalar ----
+
+#[tauri::command(async)]
+fn vault_state(app: State<App>) -> Res<VaultState> {
+    lock(&app.store).vault_state()
+}
+
+#[tauri::command(async)]
+fn vault_create(app: State<App>, password: String) -> Res<Vec<String>> {
+    touch(app.clone());
+    lock(&app.store).create_vault(&Zeroizing::new(password))
+}
+
+#[tauri::command(async)]
+fn vault_unlock(handle: AppHandle, app: State<App>, secret: String) -> Res<VaultState> {
+    touch(app.clone());
+    let state = lock(&app.store).unlock(&Zeroizing::new(secret))?;
+    let _ = handle.emit("vault-changed", ());
+    Ok(state)
+}
+
+#[tauri::command(async)]
+fn vault_lock(handle: AppHandle, app: State<App>) {
+    lock(&app.store).lock();
+    let _ = handle.emit("vault-changed", ());
+}
+
+#[tauri::command(async)]
+fn vault_password(app: State<App>, old: String, new: String) -> Res<()> {
+    lock(&app.store).change_password(&Zeroizing::new(old), &Zeroizing::new(new))
+}
+
+#[tauri::command(async)]
+fn vault_codes(app: State<App>, password: String) -> Res<Vec<String>> {
+    lock(&app.store).renew_codes(&Zeroizing::new(password))
+}
+
+/// Arayüz kullanıldıkça çağrılır; kilit süresi baştan başlar.
+#[tauri::command(async)]
+fn touch(app: State<App>) {
+    *lock(&app.used) = Instant::now();
+}
+
+/// Süre dolunca arayüze son yazılanı kaydetmesi için haber verir, yanıt gelmezse yine de kilitler.
+fn watch_idle(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(5));
+        let state = app.state::<App>();
+        let after = Duration::from_secs(u64::from(lock(&state.settings).lock_after) * 60);
+        let idle = lock(&state.used).elapsed();
+        if after.is_zero() || idle < after || !lock(&state.store).any_open() {
+            continue;
+        }
+        if idle > after + Duration::from_secs(20) {
+            lock(&state.store).lock();
+            let _ = app.emit("vault-changed", ());
+        } else {
+            let _ = app.emit_to("main", "vault-idle", ());
+        }
+    });
 }
 
 #[tauri::command(async)]
@@ -549,7 +631,8 @@ pub fn run() {
             match found {
                 Some((mime, data)) => res
                     .header("Content-Type", mime)
-                    .header("Cache-Control", "max-age=31536000, immutable")
+                    // Tarayıcı önbelleği resimleri diske şifresiz yazmasın.
+                    .header("Cache-Control", "no-store")
                     .body(data),
                 None => res.status(404).body(vec![]),
             }
@@ -558,7 +641,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let store = Store::open(&dir.join("notes.db"))?;
+            let store = Store::open(disk::open(&dir)?)?;
             let settings: Settings = store
                 .kv_get("settings")?
                 .and_then(|s| serde_json::from_str(&s).ok())
@@ -583,6 +666,8 @@ pub fn run() {
                 imported: Mutex::default(),
                 pane: Mutex::default(),
                 update: Mutex::default(),
+                guard: Mutex::default(),
+                used: Mutex::new(Instant::now()),
             });
             let handle = app.handle();
             reapply_shield(handle);
@@ -593,6 +678,7 @@ pub fn run() {
             if let Err(e) = bind_shortcut(handle, &settings.shortcut) {
                 eprintln!("{e}");
             }
+            watch_idle(handle.clone());
             import_paths(handle, std::env::args_os().skip(1).map(Into::into));
             Ok(())
         })
@@ -627,6 +713,7 @@ pub fn run() {
             export_notes, import_pick, import_data, save_settings, open_link, open_data_folder,
             copy_secret, read_clipboard, app_focused, focus_main, list_categories, get_settings,
             pane::pane_open, pane::pane_current, pane::pane_shown, pane::pane_close, pane::pane_rect,
+            guard_shield, vault_state, vault_create, vault_unlock, vault_lock, vault_password, vault_codes, touch,
             update::check_update, update::install_update,
             pane::pane_suspend, pane::pane_focus
         ])
