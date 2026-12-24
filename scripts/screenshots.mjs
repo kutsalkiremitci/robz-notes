@@ -83,7 +83,7 @@ async function shot(lang, name, { last, settings = {}, size = [1120, 740], act }
 
 async function all(lang) {
   await shot(lang, "01-gizli-sayfa", { last: "valorant" });
-  // Sitedeki karşılaştırma: diğer iki gizleme seçeneğinde kapak farklı görünür
+  // Sitedeki karşılaştırma: kapak açıkken gizli bir sayfa ve sıradan bir sayfa
   await shot(lang, "07-secili-sayfa", { last: "valorant", settings: { shield: false } });
   await shot(lang, "08-gizleme-kapali", { last: "plan", settings: { shield: false } });
   await shot(lang, "02-yayin-plani", { last: "plan" });
@@ -101,6 +101,7 @@ async function all(lang) {
   await shot(lang, "09-kilitli-sayfa", { last: "gunluk" });
   // Site ve tanıtım görsellerindeki küçük pencere: yalnızca sayfa
   await shot(lang, "06-kucuk-pencere", { last: "valorant", size: [560, 620] });
+  await shot(lang, "10-kucuk-acik", { last: "plan", settings: { shield: false }, size: [560, 620] });
 }
 
 try {
