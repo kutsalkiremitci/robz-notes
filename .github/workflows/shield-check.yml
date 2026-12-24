@@ -32,6 +32,11 @@ jobs:
       - run: pip install -q pillow numpy dxcam windows-capture
       - run: npm ci
       - run: npx tauri build --bundles nsis
+      # Denenecek kurulum, elle denemek isteyen beklemesin diye denemeden önce yüklenir.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
       - name: Gizlemeyi dene
         shell: bash
         env:

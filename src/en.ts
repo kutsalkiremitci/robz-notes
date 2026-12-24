@@ -105,7 +105,10 @@ export const EN = {
   // Kilit
   "Kilit ve güvenlik": "Locks and security",
   "Kilit parolası": "Lock password",
-  "Sayfa menüsünden kilitlediğin sayfalar bu parolayla şifrelenir.": "Pages you lock from the page menu are encrypted with this password.",
+  "Bütün kilitli sayfalar bu tek parolayla açılır. Bir sayfayı kilitlemek için menüsünden “Parolayla kilitle”yi seç.":
+    "This one password opens every locked page. To lock a page, choose “Lock with password” in its menu.",
+  "Kilit parolanı gir": "Enter your lock password",
+  "Bütün kilitli sayfalar aynı parolayı kullanır.": "All locked pages use the same password.",
   "Parola oluştur": "Create password",
   "Parolayı değiştir": "Change password",
   "Kurtarma kodları": "Recovery codes",
@@ -125,6 +128,8 @@ export const EN = {
     "All your notes are encrypted on disk. On this system the key sits in the same folder, readable only by your account, so lock important pages as well.",
   "Bilgisayarında senin hesabınla çalışan bir virüs açık notlarını yine de görebilir. Kilitli sayfaları kilit kapalıyken okuyamaz, ama kilidi açtığında ekranı ve yazdığın parolayı görebilir.":
     "A virus running in your account can still see your unlocked notes. It can't read locked pages while they are locked, but once you unlock them it could see your screen and the password you type.",
+  "“{0}” kategorisine taşındı": "Moved to “{0}”",
+  "Yıldızlandı": "Starred",
   "Parolayla kilitle": "Lock with password",
   "Kilidi kaldır": "Remove lock",
   "Şimdi kilitle": "Lock now",
