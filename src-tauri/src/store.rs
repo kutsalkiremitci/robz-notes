@@ -10,7 +10,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type Res<T> = Result<T, String>;
 
-const COLORS: [&str; 6] = ["red", "orange", "yellow", "green", "blue", "purple"];
+const COLORS: [&str; 12] = [
+    "red", "orange", "yellow", "lime", "green", "teal", "cyan", "blue", "indigo", "purple", "pink", "gray",
+];
 const MAX_IMAGE: usize = 25 * 1024 * 1024;
 const SNIPPET_CHARS: usize = 140;
 const FORMAT: &str = "robznote";
@@ -32,24 +34,35 @@ fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// Hazır bir renk adı ya da `#rrggbb`.
+fn is_color(c: &str) -> bool {
+    COLORS.contains(&c)
+        || (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 fn valid_color(c: &Option<String>) -> bool {
-    c.as_deref().is_none_or(|c| COLORS.contains(&c))
+    c.as_deref().is_none_or(is_color)
 }
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Summary {
     pub id: String,
     pub title: String,
-    /// Yayında gizli sayfalarda hep boştur; içerik listeden sızmasın.
+    /// Gizli ve kısa açıklaması kapalı sayfalarda hep boştur; içerik listeden sızmasın.
     pub snippet: String,
     pub category: Option<String>,
     pub color: Option<String>,
     pub starred: bool,
     pub pinned: bool,
+    /// Alt sayfalar üst sayfanın gizliliğini paylaşır.
     pub hidden: bool,
+    /// Kısa açıklama listede hiç gösterilmez; yayınla ilgisi yoktur.
+    pub quiet: bool,
     pub created: i64,
     pub updated: i64,
     pub trashed: Option<i64>,
+    pub parent: Option<String>,
+    pub position: i64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -75,6 +88,7 @@ pub enum Patch {
     Starred(bool),
     Pinned(bool),
     Hidden(bool),
+    Quiet(bool),
     Trashed(bool),
 }
 
@@ -104,6 +118,12 @@ struct BundleNote {
     pinned: bool,
     #[serde(default)]
     hidden: bool,
+    #[serde(default)]
+    quiet: bool,
+    #[serde(default)]
+    parent: Option<String>,
+    #[serde(default)]
+    position: i64,
     created: i64,
     updated: i64,
 }
@@ -195,12 +215,16 @@ fn image_mime(b: &[u8]) -> Option<&'static str> {
     }
 }
 
-const COLS: &str = "id, title, substr(body, 1, 400), category, color, starred, pinned, hidden, created, updated, trashed";
+const SELECT: &str = "SELECT n.id, n.title, substr(n.body, 1, 400), n.category, n.color, n.starred, n.pinned,
+    max(n.hidden, coalesce(p.hidden, 0)), n.created, n.updated, n.trashed,
+    max(n.quiet, coalesce(p.quiet, 0)), n.parent, n.position
+    FROM notes n LEFT JOIN notes p ON p.id = n.parent";
 
 fn summary(r: &Row) -> rusqlite::Result<Summary> {
     let hidden: bool = r.get(7)?;
     let body: String = r.get(2)?;
-    let snippet = if hidden {
+    let quiet: bool = r.get(11)?;
+    let snippet = if hidden || quiet {
         String::new()
     } else {
         let words: Vec<&str> = body.split_whitespace().collect();
@@ -215,6 +239,9 @@ fn summary(r: &Row) -> rusqlite::Result<Summary> {
         starred: r.get(5)?,
         pinned: r.get(6)?,
         hidden,
+        quiet,
+        parent: r.get(12)?,
+        position: r.get(13)?,
         created: r.get(8)?,
         updated: r.get(9)?,
         trashed: r.get(10)?,
@@ -259,7 +286,29 @@ impl Store {
              CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
         )
         .map_err(err)?;
-        Ok(Self { db })
+        let store = Self { db };
+        store.add_column("parent", "TEXT REFERENCES notes(id) ON DELETE CASCADE")?;
+        store.add_column("position", "INTEGER NOT NULL DEFAULT 0")?;
+        store.add_column("quiet", "INTEGER NOT NULL DEFAULT 0")?;
+        store
+            .db
+            .execute_batch("CREATE INDEX IF NOT EXISTS notes_parent ON notes(parent)")
+            .map_err(err)?;
+        Ok(store)
+    }
+
+    /// 0.1.0 öncesi veritabanlarını yeni sütunlarla tamamlar.
+    fn add_column(&self, name: &str, kind: &str) -> Res<()> {
+        let exists: bool = self
+            .db
+            .query_row("SELECT count(*) FROM pragma_table_info('notes') WHERE name = ?1", [name], |r| r.get(0))
+            .map_err(err)?;
+        if !exists {
+            self.db
+                .execute_batch(&format!("ALTER TABLE notes ADD COLUMN {name} {kind}"))
+                .map_err(err)?;
+        }
+        Ok(())
     }
 
     pub fn kv_get(&self, key: &str) -> Res<Option<String>> {
@@ -282,7 +331,7 @@ impl Store {
     pub fn list(&self) -> Res<Vec<Summary>> {
         let mut q = self
             .db
-            .prepare_cached(&format!("SELECT {COLS} FROM notes ORDER BY updated DESC"))
+            .prepare_cached(&format!("{SELECT} ORDER BY n.updated DESC"))
             .map_err(err)?;
         let rows = q.query_map([], summary).map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
@@ -290,7 +339,7 @@ impl Store {
 
     pub fn summary(&self, id: &str) -> Res<Summary> {
         self.db
-            .query_row(&format!("SELECT {COLS} FROM notes WHERE id = ?1"), [id], summary)
+            .query_row(&format!("{SELECT} WHERE n.id = ?1"), [id], summary)
             .optional()
             .map_err(err)?
             .ok_or_else(|| "Sayfa bulunamadı.".into())
@@ -307,7 +356,11 @@ impl Store {
 
     pub fn is_hidden(&self, id: &str) -> Res<bool> {
         self.db
-            .query_row("SELECT hidden FROM notes WHERE id = ?1", [id], |r| r.get(0))
+            .query_row(
+                "SELECT max(n.hidden, coalesce(p.hidden, 0)) FROM notes n LEFT JOIN notes p ON p.id = n.parent WHERE n.id = ?1",
+                [id],
+                |r| r.get(0),
+            )
             .optional()
             .map(|h| h.unwrap_or(false))
             .map_err(err)
@@ -323,6 +376,67 @@ impl Store {
             )
             .map_err(err)?;
         self.save(&id, title, doc)
+    }
+
+    /// Üst sayfanın sonuna boş bir alt sayfa ekler. Tek düzey vardır: alt sayfanın altı üst sayfaya eklenir.
+    pub fn create_child(&self, of: &str, doc: &Value) -> Res<Summary> {
+        let root = self.root_of(of)?;
+        let child = self.create("", doc, None)?;
+        self.db
+            .execute(
+                "UPDATE notes SET parent = ?2,
+                 position = (SELECT coalesce(max(position), 0) + 1 FROM notes WHERE parent = ?2) WHERE id = ?1",
+                [&child.id, &root],
+            )
+            .map_err(err)?;
+        self.summary(&child.id)
+    }
+
+    fn root_of(&self, id: &str) -> Res<String> {
+        self.db
+            .query_row("SELECT coalesce(parent, id) FROM notes WHERE id = ?1", [id], |r| r.get(0))
+            .optional()
+            .map_err(err)?
+            .ok_or_else(|| "Sayfa bulunamadı.".into())
+    }
+
+    /// Alt sayfayı yanındakiyle yer değiştirir.
+    pub fn move_child(&self, id: &str, right: bool) -> Res<()> {
+        let root = self.root_of(id)?;
+        let mut q = self
+            .db
+            .prepare("SELECT id FROM notes WHERE parent = ?1 AND trashed IS NULL ORDER BY position, created")
+            .map_err(err)?;
+        let mut ids: Vec<String> = q
+            .query_map([&root], |r| r.get(0))
+            .and_then(Iterator::collect)
+            .map_err(err)?;
+        let Some(i) = ids.iter().position(|x| x == id) else { return Ok(()) };
+        let j = if right { i + 1 } else { i.wrapping_sub(1) };
+        if j >= ids.len() {
+            return Ok(());
+        }
+        ids.swap(i, j);
+        for (n, id) in ids.iter().enumerate() {
+            self.db
+                .execute("UPDATE notes SET position = ?2 WHERE id = ?1", params![id, n as i64 + 1])
+                .map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// Alt sayfayı kendi başına bir sayfa yapar; gizliliğini ve kategorisini üst sayfadan alır.
+    pub fn detach(&self, id: &str) -> Res<Summary> {
+        self.db
+            .execute(
+                "UPDATE notes SET (hidden, quiet, category) =
+                   (SELECT max(p.hidden, notes.hidden), max(p.quiet, notes.quiet), p.category FROM notes p WHERE p.id = notes.parent),
+                   parent = NULL, position = 0
+                 WHERE id = ?1 AND parent IS NOT NULL",
+                [id],
+            )
+            .map_err(err)?;
+        self.summary(id)
     }
 
     /// İçerik değişmediyse düzenlenme tarihine dokunmaz.
@@ -350,10 +464,21 @@ impl Store {
             }
             Patch::Starred(v) => self.db.execute("UPDATE notes SET starred = ?2 WHERE id = ?1", params![id, v]),
             Patch::Pinned(v) => self.db.execute("UPDATE notes SET pinned = ?2 WHERE id = ?1", params![id, v]),
-            Patch::Hidden(v) => self.db.execute("UPDATE notes SET hidden = ?2 WHERE id = ?1", params![id, v]),
-            Patch::Trashed(v) => self
+            Patch::Hidden(v) => self
                 .db
-                .execute("UPDATE notes SET trashed = ?2 WHERE id = ?1", params![id, v.then(now)]),
+                .execute("UPDATE notes SET hidden = ?2 WHERE id = ?1", params![self.root_of(id)?, v]),
+            Patch::Quiet(v) => self
+                .db
+                .execute("UPDATE notes SET quiet = ?2 WHERE id = ?1", params![self.root_of(id)?, v]),
+            Patch::Trashed(v) => {
+                // Üst sayfası çöpteyken geri alınan alt sayfa kendi başına bir sayfa olur.
+                let orphan = !v && self.summary(&self.root_of(id)?)?.trashed.is_some() && self.root_of(id)? != id;
+                if orphan {
+                    self.detach(id)?;
+                }
+                self.db
+                    .execute("UPDATE notes SET trashed = ?2 WHERE id = ?1", params![id, v.then(now)])
+            }
         };
         r.map_err(err)?;
         self.summary(id)
@@ -473,12 +598,19 @@ impl Store {
             .map_err(err)
     }
 
-    /// `ids` boşsa çöp dışındaki her şeyi paketler.
+    /// Verilen sayfaları alt sayfalarıyla paketler. `ids` boşsa çöp dışındaki her şeyi alır.
     pub fn export(&self, ids: Option<&[String]>) -> Res<Vec<u8>> {
-        let ids: Vec<String> = match ids {
-            Some(ids) => ids.to_vec(),
-            None => self.list()?.into_iter().filter(|n| n.trashed.is_none()).map(|n| n.id).collect(),
-        };
+        let mut all = self.list()?;
+        all.sort_by_key(|n| (n.parent.is_some(), n.position));
+        let trashed: HashSet<String> = all.iter().filter(|n| n.trashed.is_some()).map(|n| n.id.clone()).collect();
+        all.retain(|n| {
+            let parent = n.parent.as_deref();
+            match ids {
+                Some(ids) => ids.contains(&n.id) || (n.trashed.is_none() && ids.iter().any(|i| parent == Some(i))),
+                None => n.trashed.is_none() && parent.is_none_or(|p| !trashed.contains(p)),
+            }
+        });
+        let ids: Vec<String> = all.into_iter().map(|n| n.id).collect();
         let (mut notes, mut used_images, mut used_cats) = (vec![], HashSet::new(), HashSet::new());
         for id in &ids {
             let Note { summary: s, doc } = self.get(id)?;
@@ -493,6 +625,9 @@ impl Store {
                 starred: s.starred,
                 pinned: s.pinned,
                 hidden: s.hidden,
+                quiet: s.quiet,
+                parent: s.parent.filter(|p| ids.contains(p)),
+                position: s.position,
                 created: s.created,
                 updated: s.updated,
             });
@@ -541,14 +676,14 @@ impl Store {
         for c in bundle.categories {
             let id = match existing.iter().find(|e| fold(&e.name) == fold(c.name.trim())) {
                 Some(e) => e.id.clone(),
-                None => self.save_category(None, &c.name, c.color.filter(|c| COLORS.contains(&c.as_str())))?.id,
+                None => self.save_category(None, &c.name, c.color.filter(|c| is_color(c)))?.id,
             };
             cat_map.insert(c.id, id);
         }
         let note_map: HashMap<String, String> =
             bundle.notes.iter().map(|n| (n.id.clone(), new_id())).collect();
 
-        let mut added = vec![];
+        let (mut added, mut links) = (vec![], vec![]);
         for mut n in bundle.notes {
             visit(&mut n.doc, &mut |node| {
                 if node["type"] == "image" {
@@ -572,8 +707,8 @@ impl Store {
             let body = doc_text(&n.doc);
             self.db
                 .execute(
-                    "INSERT INTO notes (id, title, doc, body, search, category, color, starred, pinned, hidden, created, updated)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                    "INSERT INTO notes (id, title, doc, body, search, category, color, starred, pinned, hidden, created, updated, quiet, position)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
                     params![
                         id,
                         n.title,
@@ -581,16 +716,27 @@ impl Store {
                         body,
                         fold(&format!("{}\n{body}", n.title)),
                         n.category.and_then(|c| cat_map.get(&c).cloned()),
-                        n.color.filter(|c| COLORS.contains(&c.as_str())),
+                        n.color.filter(|c| is_color(c)),
                         n.starred,
                         n.pinned,
                         n.hidden,
                         n.created,
-                        n.updated
+                        n.updated,
+                        n.quiet,
+                        n.position
                     ],
                 )
                 .map_err(err)?;
+            if let Some(parent) = n.parent.and_then(|p| note_map.get(&p)).filter(|p| **p != id) {
+                links.push((id.clone(), parent.clone()));
+            }
             added.push(id);
+        }
+        // Tek düzey: üst sayfa olarak yalnızca kendisi alt sayfa olmayanlar kabul edilir.
+        for (id, parent) in links.iter().filter(|(_, p)| !links.iter().any(|(child, _)| child == p)) {
+            self.db
+                .execute("UPDATE notes SET parent = ?2 WHERE id = ?1", [id, parent])
+                .map_err(err)?;
         }
         Ok(added)
     }
@@ -666,6 +812,83 @@ mod tests {
         assert!(s.get(&n.id).is_ok());
         s.purge(None).unwrap();
         assert!(s.get(&n.id).is_err() && s.image(&img).unwrap().is_none());
+    }
+
+    #[test]
+    fn children_follow_their_page() {
+        let s = store();
+        let root = s.create("Hesaplar", &doc("ana"), None).unwrap();
+        let a = s.create_child(&root.id, &doc("a")).unwrap();
+        let b = s.create_child(&a.id, &doc("b")).unwrap();
+        assert_eq!(b.parent.as_ref(), Some(&root.id));
+        assert!(a.position < b.position);
+        s.move_child(&b.id, false).unwrap();
+        assert!(s.summary(&b.id).unwrap().position < s.summary(&a.id).unwrap().position);
+
+        s.patch(&a.id, &Patch::Hidden(true)).unwrap();
+        assert!(s.is_hidden(&root.id).unwrap() && s.is_hidden(&b.id).unwrap());
+        assert_eq!(s.summary(&b.id).unwrap().snippet, "");
+        // Ayrılan alt sayfa gizliliğini kaybetmemeli.
+        let alone = s.detach(&b.id).unwrap();
+        assert!(alone.hidden && alone.parent.is_none());
+
+        s.patch(&a.id, &Patch::Trashed(true)).unwrap();
+        s.patch(&root.id, &Patch::Trashed(true)).unwrap();
+        assert!(s.patch(&a.id, &Patch::Trashed(false)).unwrap().parent.is_none());
+        let c = s.create_child(&root.id, &doc("c")).unwrap();
+        s.purge(Some(&root.id)).unwrap();
+        assert!(s.get(&c.id).is_err() && s.get(&a.id).is_ok());
+    }
+
+    #[test]
+    fn quiet_pages_have_no_snippet() {
+        let s = store();
+        let n = s.create("Valorant", &doc("kullanıcı şifre"), None).unwrap();
+        let q = s.patch(&n.id, &Patch::Quiet(true)).unwrap();
+        assert!(q.snippet.is_empty() && q.quiet && !q.hidden);
+        assert_eq!(s.search("şifre").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn colors_are_names_or_hex() {
+        let s = store();
+        for ok in ["teal", "#12abEF"] {
+            assert!(s.save_category(None, "x", Some(ok.into())).is_ok(), "{ok}");
+        }
+        for bad in ["#12abe", "url(x)", "#12abeg", "#ışşa"] {
+            assert!(s.save_category(None, "x", Some(bad.into())).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn opens_first_release_database() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', doc TEXT NOT NULL,
+               body TEXT NOT NULL DEFAULT '', search TEXT NOT NULL DEFAULT '', category TEXT, color TEXT,
+               starred INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0,
+               created INTEGER NOT NULL, updated INTEGER NOT NULL, trashed INTEGER);
+             INSERT INTO notes (id, title, doc, created, updated) VALUES ('a', 'Eski', '{}', 1, 1);",
+        )
+        .unwrap();
+        let s = Store::init(db).unwrap();
+        assert_eq!(s.list().unwrap()[0].title, "Eski");
+        assert!(s.create_child("a", &doc("x")).is_ok());
+    }
+
+    #[test]
+    fn sharing_a_page_brings_its_children() {
+        let a = store();
+        let root = a.create("Üst", &doc("x"), None).unwrap();
+        a.create_child(&root.id, &doc("bir")).unwrap();
+        a.create_child(&root.id, &doc("iki")).unwrap();
+        a.create("Başka", &doc("y"), None).unwrap();
+        let file = a.export(Some(&[root.id])).unwrap();
+        let mut b = store();
+        assert_eq!(b.import(&file).unwrap().len(), 3);
+        let list = b.list().unwrap();
+        let top = list.iter().find(|n| n.title == "Üst").unwrap();
+        assert_eq!(list.iter().filter(|n| n.parent.as_ref() == Some(&top.id)).count(), 2);
     }
 
     #[test]
