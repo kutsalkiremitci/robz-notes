@@ -103,7 +103,7 @@
     <td valign="top"><b>Share</b><br>
       Save a page as a <code>.robznote</code> file. A friend opens it and it joins their own notes, images included.</td>
     <td valign="top"><b>Small and fast</b><br>
-      The installer is about <b>5 MB</b>. Searching 10,000 pages took under 30 milliseconds on the test machine.</td>
+      The installer is about <b>5 MB</b>. Searching 10,000 encrypted pages took about 30 milliseconds on the test machine.</td>
     <td valign="top"><b>Local</b><br>
       No account, ads or usage statistics. Your notes are not sent to the internet.</td>
   </tr>
