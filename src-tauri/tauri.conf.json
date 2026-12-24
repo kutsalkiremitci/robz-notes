@@ -41,7 +41,7 @@
     "targets": "all",
     "category": "Productivity",
     "copyright": "MIT",
-    "shortDescription": "Yayında görünmeyen yerel not defteri",
+    "shortDescription": "Local notes that stay off your stream",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -54,7 +54,7 @@
         "ext": [
           "robznote"
         ],
-        "name": "Robz Notes sayfası",
+        "name": "Robz Notes page",
         "role": "Editor",
         "mimeType": "application/x-robznote"
       }
@@ -63,6 +63,7 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": [
+          "English",
           "Turkish"
         ],
         "installerIcon": "icons/icon.ico",
