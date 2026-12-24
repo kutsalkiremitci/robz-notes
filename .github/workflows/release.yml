@@ -48,6 +48,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      # Kütüphaneler bir kez derlenir, sonraki sürümler onları önbellekten alır.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Sürüm numaraları etiketle aynı mı
         run: |
           v="$(node -p 'require("./package.json").version')"
