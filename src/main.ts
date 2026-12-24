@@ -433,20 +433,20 @@ async function reopen() {
 }
 
 function shieldText(): [string, string] {
-  if (paneActive) return status.active ? [t("Sayfa içeriği gizli"), t("Pencere yayında görünüyor")] : [t("Sayfa açılamadı"), t("Gizleme uygulanamadı")];
+  if (paneActive) return status.active ? [t("Sayfa gizli"), t("Pencere görünüyor")] : [t("Sayfa açılamadı"), t("Gizleme uygulanamadı")];
   if (!status.want) return [t("Yayında görünüyor"), t("Gizleme kapalı")];
   const what = settings.shield ? t("Tüm uygulama") : t("Bu sayfa");
   if (status.want && !status.active) {
-    return status.support === "none" ? [t("Yayında görünüyor"), t("Bu sistem gizlemeyi desteklemiyor")] : [t("Yayında görünüyor"), t("Gizleme uygulanamadı")];
+    return status.support === "none" ? [t("Yayında görünüyor"), t("Sistem desteklemiyor")] : [t("Yayında görünüyor"), t("Gizleme uygulanamadı")];
   }
-  if (status.support === "partial") return [t("Kısmen gizli"), t("Bazı programlar yine de görür")];
+  if (status.support === "partial") return [t("Kısmen gizli"), t("Bazı programlar görür")];
   if (status.support === "black") return [t("İçerik gizli"), t("Pencere siyah görünür")];
   return [t("Yayında gizli"), what];
 }
 
 function renderShutter() {
   const [a, b] = shieldText();
-  // Yalnızca sayfa içeriği gizliyken pencere yayındadır; kapak yarım kapanır.
+  // Yalnızca sayfa içeriği gizliyken pencere yayındadır; kapak açık kalır, ışık turuncuya döner.
   const closed = !paneActive && status.want && status.active;
   shutter.querySelector("strong")!.textContent = a;
   shutter.querySelector(".shutter-text > span")!.textContent = b;
