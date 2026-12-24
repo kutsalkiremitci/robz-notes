@@ -4,19 +4,20 @@ import "./style.css";
 import { emitTo, listen, once } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, ALargeSmall, ArrowLeft, ArrowRight, ArrowUp, Baseline, Bold, CalendarPlus, ChevronDown, ChevronLeft,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, ALargeSmall, ArrowLeft, ArrowRight, ArrowUp, Baseline, Bold, CalendarPlus, ChevronDown, ChevronLeft, CircleArrowUp,
   Clipboard, Code, Copy, EllipsisVertical, ExternalLink, EyeOff, Files, FilePlus2, Folder, Heading1, Heading2, Heading3, Highlighter, ImagePlus,
   Italic, Link, List, ListCollapse, MessageSquareOff, Minus, RemoveFormatting, SquareArrowOutUpRight, SquareCode, Subscript, Superscript, Table,
   ListChecks, ListOrdered, PanelLeft, Pilcrow, Pin, Plus, Quote, Redo2, RotateCcw, Scissors, Search,
   Settings as Cog, Share2, Star, Strikethrough, Tag, Trash2, Underline, Undo2, Unlink, X, type IconNode,
 } from "lucide";
 import {
-  IS_PANE, api, type Boot, type Category, type Color, type Patch, type Settings, type ShieldStatus, type Summary,
+  IS_PANE, api, type Boot, type Category, type Color, type Patch, type Settings, type ShieldStatus, type Summary, type UpdateInfo,
 } from "./api";
 import { LANGUAGES, closePopover, flag, colorField, confirmBox, dialog, dot, fail, h, icon, iconButton, initTips, menu, pickColor, popover, setColor, toast, watchLayers, type Item } from "./dom";
 import { NOTE_LINK, SIZES, createEditor, type Block, type Size } from "./editor";
 import { lang, t, type Lang } from "./i18n";
 import { settingsPanel } from "./settings";
+import { historyBox, updateBox } from "./updates";
 
 type View = { kind: "all" | "starred" | "hidden" | "trash" } | { kind: "category"; id: string };
 
@@ -75,11 +76,13 @@ const shutter = h(
   h("span", { class: "shutter-text" }, h("strong"), h("span")),
 );
 const nav = h("nav", { "aria-label": t("Sayfa grupları") });
+const updateButton = h("button", { type: "button", class: "nav-item update", hidden: true, onclick: () => openUpdate() }, icon(CircleArrowUp), h("span", { class: "grow" }));
 const rail = h(
   "aside",
   { class: "rail" },
   shutter,
   nav,
+  updateButton,
   h("div", { class: "rail-end" },
     h("button", { type: "button", class: "nav-item", onclick: () => openSettings() }, icon(Cog), h("span", { class: "grow" }, t("Ayarlar"))),
     h("button", { type: "button", class: "icon-btn", "aria-label": t("Dil"), "data-tip": t("Dil"), onclick: (e: Event) => languageMenu(rect(e)) }, flag(lang))),
@@ -690,7 +693,7 @@ async function trash(n: Summary): Promise<void> {
   const wasOpen = open && (open.id === n.id || open.parent === n.id);
   await patch(n.id, { field: "trashed", value: true });
   if (wasOpen) await (next ? openNote(next.id) : closeNote());
-  toast("Çöpe taşındı", { label: t("Geri al"), run: () => void restore(n) });
+  toast(t("Çöpe taşındı"), { label: t("Geri al"), run: () => void restore(n) });
 }
 
 async function restore(n: Summary): Promise<void> {
@@ -830,17 +833,17 @@ async function share(n: Summary) {
         h("button", { type: "button", class: "btn", onclick: async () => {
           dlg.close();
           const text = `${titleInput.value}\n\n${ed.getText({ blockSeparator: "\n" })}`.trim();
-          await navigator.clipboard.writeText(text).then(() => toast("Metin kopyalandı"), fail);
+          await navigator.clipboard.writeText(text).then(() => toast(t("Metin kopyalandı")), fail);
         } }, t("Metni kopyala")),
         h("button", { type: "button", class: "btn", onclick: async () => {
           dlg.close();
           const text = `${titleInput.value ? `# ${titleInput.value}\n\n` : ""}${ed.getMarkdown()}`;
-          await navigator.clipboard.writeText(text).then(() => toast("Markdown kopyalandı"), fail);
+          await navigator.clipboard.writeText(text).then(() => toast(t("Markdown kopyalandı")), fail);
         } }, t("Markdown kopyala")),
         h("button", { type: "button", class: "btn primary", onclick: async () => {
           dlg.close();
           try {
-            if (await api.exportNotes([n.id], n.title.trim() || t("Sayfa"))) toast("Dosya kaydedildi");
+            if (await api.exportNotes([n.id], n.title.trim() || t("Sayfa"))) toast(t("Dosya kaydedildi"));
           } catch (e) {
             fail(e);
           }
@@ -869,7 +872,7 @@ function followLink(href: string) {
   if (!href.startsWith(NOTE_LINK)) return void api.openLink(href).catch(fail);
   const id = href.slice(NOTE_LINK.length);
   if (notes.has(id)) void openNote(id);
-  else toast("Bağlantının gösterdiği sayfa silinmiş.");
+  else toast(t("Bağlantının gösterdiği sayfa silinmiş."));
 }
 
 const linkTitle = (href: string) => {
@@ -1039,7 +1042,7 @@ const tools: Tool[][] = [
     { icon: ImagePlus, label: t("Resim ekle"), run: addImage },
     { icon: Plus, label: t("Ekle (/)"), caret: true, run: (e) => menu(rect(e), blocks) },
     { icon: EyeOff, label: t("Seçili metni ört"), on: () => ed.isActive("secret"), run: () => {
-      if (ed.state.selection.empty && !ed.isActive("secret")) toast("Önce örtmek istediğin metni seç.");
+      if (ed.state.selection.empty && !ed.isActive("secret")) toast(t("Önce örtmek istediğin metni seç."));
       else if (ed.state.selection.empty) sheet.chain().extendMarkRange("secret").toggleSecret().run();
       else sheet.chain().toggleSecret().run();
     } },
@@ -1183,6 +1186,8 @@ function openSettings() {
       os: boot.os,
       version: boot.version,
       update: updateSettings,
+      checkUpdate: () => void checkUpdate(true),
+      history: () => historyBox(boot.version, (d) => fmtFull.format(d)),
       setLanguage: (language) => void setLanguage(language),
       close: () => panel?.close(),
       importFiles: () => {
@@ -1192,12 +1197,39 @@ function openSettings() {
       backup: async () => {
         await flush();
         const day = new Date().toLocaleDateString("sv");
-        api.exportNotes(null, t("Robz Notes yedek {0}", day)).then((ok) => ok && toast("Yedek kaydedildi"), fail);
+        api.exportNotes(null, t("Robz Notes yedek {0}", day)).then((ok) => ok && toast(t("Yedek kaydedildi")), fail);
       },
     }),
     t("Ayarlar"),
   );
   panel.classList.add("wide");
+}
+
+// ---- Güncelleme ----
+
+let update: UpdateInfo | null = null;
+
+/** Elle denetlenmediyse bağlantı hatası sessizce geçilir. */
+async function checkUpdate(asked = false) {
+  if (!asked && !settings.checkUpdates) return;
+  try {
+    update = await api.checkUpdate();
+  } catch (e) {
+    if (asked) fail(e);
+    return;
+  }
+  updateButton.hidden = !update;
+  if (update) updateButton.querySelector("span")!.textContent = t("Yeni sürüm: {0}", update.version);
+  if (asked) update ? openUpdate() : toast(t("En yeni sürümü kullanıyorsun."));
+}
+
+function openUpdate() {
+  if (!update) return;
+  updateBox(update, boot.version, async () => {
+    await flush();
+    if (paneActive) await flushPane();
+    return !dirty;
+  });
 }
 
 // ---- Genel olaylar ----
@@ -1334,7 +1366,7 @@ async function startMain() {
     if (!paneActive) return;
     status = e.payload;
     renderShutter();
-    if (!status.active && status.support !== "none") toast("Gizleme uygulanamadığı için sayfa açılmadı.");
+    if (!status.active && status.support !== "none") toast(t("Gizleme uygulanamadığı için sayfa açılmadı."));
   });
   await listen<{ cmd: string; id: string }>("pane-command", (e) => void paneCommands[e.payload.cmd]?.(e.payload.id));
   watchLayers((open) => {
@@ -1355,6 +1387,10 @@ async function startMain() {
     sessionStorage.removeItem("settings");
     openSettings();
   }
+
+  if (boot.updatedFrom) historyBox(boot.version, (d) => fmtFull.format(d), true);
+  void checkUpdate();
+  setInterval(() => void checkUpdate(), 24 * 3600 * 1000);
 
   await listen<string[]>("imported", (e) => void afterImport(e.payload));
   await listen<string>("import-failed", (e) => fail(e.payload));

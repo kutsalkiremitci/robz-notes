@@ -291,6 +291,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .field.big { height: 44px; font-size: 17px; }
 
 .dialog.wide { width: min(680px, calc(100vw - 32px)); height: calc(100vh - 48px); overflow: hidden; }
+.dialog.news-box { width: min(620px, calc(100vw - 32px)); overflow: hidden; }
 .settings { height: 100%; display: flex; flex-direction: column; }
 .settings header { display: flex; align-items: center; padding: 16px 16px 12px 26px; }
 .settings h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
@@ -330,6 +331,26 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #app { grid-template-columns: 214px 240px minmax(0, 1fr); }
   .paper { padding: 28px 24px 0; }
 }
+.nav-item.update { box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 6px; }
+.nav-item.update svg { color: var(--text); }
+.news { display: flex; flex-direction: column; max-height: calc(100vh - 48px); }
+.news header { display: flex; align-items: center; gap: 16px; padding: 24px 28px 18px; }
+.news header h1 { font-size: 24px; line-height: 1.2; }
+.news header p { color: var(--soft); }
+.news header .icon-btn { align-self: flex-start; }
+.news-body { min-height: 0; overflow: auto; padding: 0 28px 24px; }
+.news .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 28px; border-top: 1px solid var(--line); }
+.release { border-top: 1px solid var(--line); }
+.release summary { display: flex; align-items: center; gap: 10px; padding: 14px 0; cursor: pointer; list-style: none; }
+.release summary::-webkit-details-marker { display: none; }
+.release-version { font-size: 17px; font-weight: 650; }
+.release-now { padding: 1px 8px; border-radius: 99px; background: var(--knob); color: var(--knob-text); font-size: 13px; }
+.release time { color: var(--soft); font-size: 14px; }
+.release-notes { display: grid; gap: 12px; padding: 2px 0 18px; list-style: none; }
+.release-notes li { max-width: 66ch; color: var(--soft); }
+.release-notes strong { display: block; color: var(--text); font-weight: 600; }
+.progress { flex: 1; height: 6px; border-radius: 99px; background: var(--paper); overflow: hidden; }
+.progress span { display: block; width: 0; height: 100%; background: var(--knob); transition: width 0.15s; }
 @media (max-width: 760px) {
   #app, #app.focus-mode { grid-template-columns: minmax(0, 1fr); }
   #app > .rail, #app > .pane-list { display: none; }
