@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Yayındaki "oyun": gri tonlu, uydurma bir sahne. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f6f6f"/><stop offset=".62" stop-color="#c9c9c9"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3c3c"/><stop offset="1" stop-color="#1c1c1c"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1190" cy="300" r="92" fill="#ececec"/>
+  <path fill="#a9a9a9" d="M0 470 130 380l110 60 170-150 150 130 120-60 190 120 160-140 210 150 150-90 210 100v430H0z"/>
+  <path fill="#8a8a8a" d="M0 560l210-110 180 90 240-120 200 130 190-80 230 110 150-60 200 80v360H0z"/>
+  <path fill="#666" d="M1268 560V330l22-26h52l22 26v230zM1282 304l34-48 34 48z"/>
+  <path fill="#ececec" d="M1304 360h24v34h-24zM1304 430h24v34h-24z"/>
+  <path fill="#646464" d="M0 640l320-90 330 70 300-80 330 60 320-70v420H0z"/>
+  <path fill="url(#near)" d="M0 730l420-60 420 50 400-60 360 60v240H0z"/>
+  <path fill="#7a7a7a" d="M760 716 640 900h360L812 718z"/>
+  <g fill="#2a2a2a"><path d="M150 700 218 470l68 230zM168 640h100v96H168zM70 716l50-160 50 160zM1430 690l62-220 62 220zM1540 712l44-150 44 150zM470 690l34-120 34 120z"/></g>
+  <g transform="translate(56 806)"><rect width="250" height="14" rx="3" fill="#0008"/><rect width="178" height="14" rx="3" fill="#fff"/><rect y="24" width="250" height="8" rx="3" fill="#0008"/><rect y="24" width="116" height="8" rx="3" fill="#cfcfcf"/></g>
+  <g transform="translate(1462 760)"><circle r="78" fill="#000a"/><circle r="78" fill="none" stroke="#fff" stroke-width="3"/><path d="M-58 20-10-6 20 22 60-8" fill="none" stroke="#8a8a8a" stroke-width="8"/><path d="m0-14 10 26-10-6-10 6z" fill="#fff"/><circle cx="34" cy="-34" r="5" fill="#fff"/></g>
+</svg>

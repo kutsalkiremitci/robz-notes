@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Robz Notes simgesi: beyaz R, gri N ve ailenin alt çizgisi yerine uygulamadaki yayın kapağı. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#262626"/>
+      <stop offset="1" stop-color="#0a0a0a"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="484" height="484" rx="108" fill="url(#tile)"/>
+  <rect x="15.5" y="15.5" width="481" height="481" rx="106.5" fill="none" stroke="#4a4a4a" stroke-width="3"/>
+<g transform="translate(22 0) skewX(-9)" fill="none" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"><path d="M132 330V142h58a50 50 0 0 1 0 100h-58m52 0 54 88" stroke="#fff"/><path d="M298 330V142l96 188V142" stroke="#a3a3a3"/></g><rect x="106" y="382" width="300" height="46" rx="14" fill="#a3a3a3"/><path d="M232 396v18" stroke="#0a0a0a" stroke-width="9" stroke-linecap="round"/>
+<path d="M256 396v18" stroke="#0a0a0a" stroke-width="9" stroke-linecap="round"/>
+<path d="M280 396v18" stroke="#0a0a0a" stroke-width="9" stroke-linecap="round"/>
+</svg>
