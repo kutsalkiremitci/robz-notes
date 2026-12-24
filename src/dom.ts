@@ -1,5 +1,6 @@
 import { createElement as lucide, type IconNode } from "lucide";
 import { COLORS, COLOR_NAMES, isHex, type Color } from "./api";
+import { t, type Lang } from "./i18n";
 
 type Child = Node | string | null | false | undefined;
 type Props = Record<string, unknown>;
@@ -22,6 +23,18 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 
 export function icon(node: IconNode, size = 18): SVGElement {
   return lucide(node, { width: size, height: size, "stroke-width": 1.75, "aria-hidden": "true" });
+}
+
+// Windows bayrak emojilerini çizmediği için bayraklar SVG'dir.
+const FLAGS: Record<Lang, string> = {
+  tr: `<path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="11" cy="10" r="5" fill="#fff"/><circle cx="12.25" cy="10" r="4" fill="#e30a17"/><path fill="#fff" d="m14.2 10 4.52-1.47-2.79 3.85V7.62l2.79 3.85z"/>`,
+  en: `<path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="m0 0 30 20M30 0 0 20"/><path stroke="#c8102e" stroke-width="1.6" d="m0 0 30 20M30 0 0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/>`,
+};
+export const LANGUAGES: Record<Lang, string> = { en: "English", tr: "Türkçe" };
+export function flag(code: Lang) {
+  const el = h("span", { class: "flag", "aria-hidden": "true" });
+  el.innerHTML = `<svg viewBox="0 0 30 20" width="21" height="14">${FLAGS[code]}</svg>`;
+  return el;
 }
 
 export function setColor<T extends HTMLElement>(el: T, color: Color | null): T {
@@ -129,6 +142,7 @@ export interface Item {
   label: string;
   icon?: IconNode;
   swatch?: Color | null;
+  flag?: Lang;
   hint?: string;
   checked?: boolean;
   danger?: boolean;
@@ -156,7 +170,7 @@ export function menu(at: DOMRect, items: (Item | null)[]) {
             it.run();
           },
         },
-        it.swatch !== undefined ? dot(it.swatch) : it.icon && icon(it.icon, 16),
+        it.flag ? flag(it.flag) : it.swatch !== undefined ? dot(it.swatch) : it.icon && icon(it.icon, 16),
         h("span", { class: "grow" }, it.label),
         it.hint && h("kbd", {}, it.hint),
       ),
@@ -178,21 +192,21 @@ export function menu(at: DOMRect, items: (Item | null)[]) {
 /** Hazır renkler ve RGB ile özel renk. İşletim sisteminin renk penceresi yayında görüneceği için kullanılmaz. */
 export function colorField(now: Color | null, onpick: (c: Color | null, done: boolean) => void, live = false) {
   let color = now;
-  const grid = h("div", { class: "swatches", role: "radiogroup", "aria-label": "Renk" });
+  const grid = h("div", { class: "swatches", role: "radiogroup", "aria-label": t("Renk") });
   const custom = h("div", { class: "rgb", hidden: !isHex(now) });
   let hex = isHex(now) ? now : "#5a9cf5";
 
   const draw = () =>
     grid.replaceChildren(
       ...[null, ...COLORS].map((c) =>
-        h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(c === color), "aria-label": c ? COLOR_NAMES[c] : "Renksiz", "data-tip": c ? COLOR_NAMES[c] : "Renksiz",
+        h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(c === color), "aria-label": c ? COLOR_NAMES[c] : t("Renksiz"), "data-tip": c ? COLOR_NAMES[c] : t("Renksiz"),
           onclick: () => {
             color = c;
             custom.hidden = true;
             draw();
             onpick(c, true);
           } }, dot(c))),
-      h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(isHex(color)), "aria-label": "Özel renk", "data-tip": "Özel renk",
+      h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(isHex(color)), "aria-label": t("Özel renk"), "data-tip": t("Özel renk"),
         onclick: () => {
           custom.hidden = false;
           pickHex();
@@ -207,11 +221,11 @@ export function colorField(now: Color | null, onpick: (c: Color | null, done: bo
     onpick(hex, false);
   };
   const preview = dot(hex);
-  const code = h("input", { type: "text", class: "field", "aria-label": "Renk kodu", maxlength: 7, spellcheck: "false", autocomplete: "off" });
-  const channels = ["Kırmızı", "Yeşil", "Mavi"].map((name, i) => {
+  const code = h("input", { type: "text", class: "field", "aria-label": t("Renk kodu"), maxlength: 7, spellcheck: "false", autocomplete: "off" });
+  const channels = [t("Kırmızı"), t("Yeşil"), t("Mavi")].map((name, i) => {
     const props = { min: 0, max: 255, step: 1 };
     const range = h("input", { type: "range", ...props, "aria-label": name });
-    const number = h("input", { type: "number", class: "field", ...props, "aria-label": `${name} değeri` });
+    const number = h("input", { type: "number", class: "field", ...props, "aria-label": t("{0} değeri", name) });
     const change = (value: string) => {
       const v = Math.max(0, Math.min(255, Math.round(Number(value) || 0)));
       hex = `#${[0, 1, 2].map((k) => (k === i ? v.toString(16).padStart(2, "0") : hex.slice(1 + k * 2, 3 + k * 2))).join("")}`;
@@ -239,7 +253,7 @@ export function colorField(now: Color | null, onpick: (c: Color | null, done: bo
   sync();
   custom.append(
     ...channels.map((c) => c.row),
-    h("div", { class: "rgb-end" }, preview, code, !live && h("button", { type: "button", class: "btn small primary", onclick: () => onpick(hex, true) }, "Uygula")),
+    h("div", { class: "rgb-end" }, preview, code, !live && h("button", { type: "button", class: "btn small primary", onclick: () => onpick(hex, true) }, t("Uygula"))),
   );
   draw();
   return h("div", { class: "color-field" }, grid, custom);
@@ -282,7 +296,7 @@ export function confirmBox(question: string, detail: string, action: string): Pr
         h(
           "div",
           { class: "actions" },
-          h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Vazgeç"),
+          h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, t("Vazgeç")),
           h(
             "button",
             {

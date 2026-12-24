@@ -1,8 +1,8 @@
 // Gerçek uygulamayı WebKitWebDriver ile sürer (Linux).
 // Önce: npx tauri build --debug --no-bundle
-// Sonra: xvfb-run -a npm run e2e
+// Sonra: pencere yöneticisi olan bir ekranda (ör. xvfb-run içinde openbox) npm run e2e. xdotool gerekir.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -10,13 +10,14 @@ import { join, resolve } from "node:path";
 const binary = resolve(process.env.APP ?? "src-tauri/target/debug/robz-notes");
 const shots = process.env.SHOTS;
 const home = mkdtempSync(join(tmpdir(), "robz-e2e-"));
-const env = { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true", XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache") };
+const env = { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true", XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache"), LC_ALL: process.env.ROBZ_TEST_LOCALE ?? "tr_TR.UTF-8" };
 const PORT = Number(process.env.PORT ?? 4488);
 const CTRL = "\uE009", SHIFT = "\uE008", ENTER = "\uE007", ESC = "\uE00C";
 
 const driver = spawn("WebKitWebDriver", [`--port=${PORT}`], { env, stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let session = "";
+let closed = false;
 
 async function wd(method, path, data) {
   const res = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, body: data && JSON.stringify(data), signal: AbortSignal.timeout(15000) });
@@ -309,6 +310,21 @@ const appTests = {
     await click(".segments button", "Koyu");
     await click(".settings button", "Kapat");
   },
+  async "dil değişince her şey çevrilir ve ayarlar açık kalır"() {
+    await keys(CTRL, ",");
+    await click(".segments button", "English");
+    await until("İngilizce", `return document.documentElement.lang === "en" && document.querySelector(".settings h1")?.textContent === "Settings"`);
+    await sleep(300);
+    await shot("11-english");
+    await click(".settings button", "Close");
+    await shot("12-english-editor");
+    // Kullanıcının kendi yazdığı ve ürün adları dışında Türkçe metin kalmamalı.
+    const left = await js(`return [...document.querySelectorAll("button, h1, h2, h3, [aria-label], [placeholder]")].flatMap((e) => [e.getAttribute("aria-label"), e.getAttribute("placeholder"), e.children.length ? null : e.textContent]).filter((x) => x && /[çğıöşüÇĞİÖŞÜ]/.test(x))`);
+    assert.deepEqual(left, []);
+    await click(".rail-end button", "Language");
+    await click(".menu button", "Türkçe");
+    await until("Türkçe", `return document.documentElement.lang === "tr" && document.querySelector(".title")?.value === "Oyun hesaplari"`);
+  },
   async "çöpe taşınır, geri alınır, kalıcı silinir"() {
     await keys(CTRL, "n");
     await until("yeni sayfa", `return document.querySelector(".title").value === "" && document.activeElement.className === "title"`);
@@ -344,6 +360,15 @@ const appTests = {
     await shot("6-dar");
     assert.ok(await js(`return document.documentElement.scrollWidth <= innerWidth`));
   },
+  async "dil değiştikten sonra pencere kapanabilir"() {
+    await js(`window.__TAURI_INTERNALS__.invoke("get_settings").then((s) => window.__TAURI_INTERNALS__.invoke("save_settings", {settings: {...s, language: "en"}})).then(() => location.reload())`);
+    await until("İngilizce", `return document.documentElement.lang === "en" && document.querySelector(".row")`);
+    await sleep(300);
+    execFileSync("xdotool", ["key", "alt+F4"], { env });
+    await sleep(1500);
+    await assert.rejects(js(`return 1`));
+    closed = true;
+  },
 };
 
 let failed = 0;
@@ -359,7 +384,7 @@ try {
       await shot(`hata-${failed}`).catch(() => {});
     }
   }
-  await quit();
+  if (!closed) await quit();
 } finally {
   driver.kill();
   rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
