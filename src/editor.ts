@@ -1,41 +1,77 @@
-import { Editor, Mark, Node, mergeAttributes, type JSONContent } from "@tiptap/core";
+import { Editor, Extension, Mark, Node, mergeAttributes, type JSONContent, type Range } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { TableKit } from "@tiptap/extension-table";
+import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import { Markdown } from "@tiptap/markdown";
 import { Placeholder } from "@tiptap/extensions";
-import { COLORS, api, imageUrl, type Color } from "./api";
-import { fail, toast } from "./dom";
+import Suggestion from "@tiptap/suggestion";
+import type { IconNode } from "lucide";
+import { api, imageUrl, isColor, isHex, type Color } from "./api";
+import { fail, h, icon, toast } from "./dom";
 
 export const NOTE_LINK = "robz://note/";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     ink: { setInk: (color: Color | null) => ReturnType };
+    marker: { setMarker: (color: Color | null) => ReturnType };
+    size: { setSize: (size: Size | null) => ReturnType };
     secret: { toggleSecret: () => ReturnType };
   }
 }
 
-/** Yazı rengi. Değer yerine ad saklanır; koyu ve açık temada ayrı ton kullanılır. */
-const Ink = Mark.create({
-  name: "ink",
+export const SIZES = { small: "Küçük", large: "Büyük", huge: "Çok büyük" } as const;
+export type Size = keyof typeof SIZES;
+
+/** Renkli işaret. Hazır renkler adıyla saklanır; koyu ve açık temada ayrı ton kullanılır. */
+const colorMark = (name: "ink" | "marker", tag: string) =>
+  Mark.create({
+    name,
+    addAttributes() {
+      return {
+        color: {
+          default: null,
+          parseHTML: (el) => el.getAttribute(`data-${name}`),
+          renderHTML: ({ color }) =>
+            !isColor(color) ? {} : { [`data-${name}`]: color, "data-color": isHex(color) ? "custom" : color, ...(isHex(color) && { style: `--c: ${color}` }) },
+        },
+      };
+    },
+    parseHTML: () => [{ tag: `${tag}[data-${name}]` }],
+    renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
+  });
+
+const Ink = colorMark("ink", "span").extend({
+  addCommands() {
+    return { setInk: (color) => ({ commands }) => (color ? commands.setMark("ink", { color }) : commands.unsetMark("ink")) };
+  },
+});
+
+const Marker = colorMark("marker", "mark").extend({
+  addCommands() {
+    return { setMarker: (color) => ({ commands }) => (color ? commands.setMark("marker", { color }) : commands.unsetMark("marker")) };
+  },
+});
+
+const FontSize = Mark.create({
+  name: "size",
   addAttributes() {
     return {
-      color: {
+      size: {
         default: null,
-        parseHTML: (el) => el.getAttribute("data-ink"),
-        renderHTML: ({ color }) => (COLORS.includes(color) ? { "data-ink": color } : {}),
+        parseHTML: (el) => el.getAttribute("data-size"),
+        renderHTML: ({ size }) => (size in SIZES ? { "data-size": size } : {}),
       },
     };
   },
-  parseHTML: () => [{ tag: "span[data-ink]" }],
+  parseHTML: () => [{ tag: "span[data-size]" }],
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
   addCommands() {
-    return {
-      setInk:
-        (color) =>
-        ({ commands }) =>
-          color ? commands.setMark(this.name, { color }) : commands.unsetMark(this.name),
-    };
+    return { setSize: (size) => ({ commands }) => (size ? commands.setMark("size", { size }) : commands.unsetMark("size")) };
   },
 });
 
@@ -72,7 +108,97 @@ const Image = Node.create({
   },
 });
 
+export interface Block {
+  label: string;
+  icon: IconNode;
+  /** "/" menüsünde aranacak ek kelimeler */
+  words?: string;
+  run: () => void;
+}
+
+const plain = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
+
+/** Boş yere "/" yazınca açılan ekleme menüsü. */
+const slashMenu = (blocks: () => Block[]) =>
+  Extension.create({
+    name: "slashMenu",
+    addProseMirrorPlugins() {
+      let box: HTMLElement | null = null;
+      let items: Block[] = [];
+      let sel = 0;
+      let pick: (b: Block) => void = () => {};
+      const draw = (at?: DOMRect | null) => {
+        if (!box) return;
+        box.hidden = !items.length;
+        box.replaceChildren(
+          ...items.map((b, i) =>
+            h("button", { type: "button", "aria-selected": String(i === sel), onmousedown: (e: Event) => { e.preventDefault(); pick(b); } }, icon(b.icon, 16), h("span", { class: "grow" }, b.label))),
+        );
+        box.children[sel]?.scrollIntoView({ block: "nearest" });
+        if (at) {
+          const below = at.bottom + 6 + box.offsetHeight <= innerHeight;
+          box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - box.offsetWidth - 8))}px`;
+          box.style.top = `${below ? at.bottom + 6 : Math.max(8, at.top - box.offsetHeight - 6)}px`;
+        }
+      };
+      const close = () => {
+        box?.remove();
+        box = null;
+      };
+      return [
+        Suggestion<Block>({
+          editor: this.editor,
+          char: "/",
+          allow: ({ editor }) => !editor.isActive("codeBlock"),
+          items: ({ query }) => blocks().filter((b) => plain(`${b.label} ${b.words ?? ""}`).includes(plain(query))),
+          command: ({ editor, range, props }: { editor: Editor; range: Range; props: Block }) => {
+            editor.chain().deleteRange(range).run();
+            props.run();
+          },
+          render: () => ({
+            onStart: (p) => {
+              close();
+              box = h("div", { class: "popover menu options slash" });
+              document.body.append(box);
+              [items, sel, pick] = [p.items, 0, (b) => p.command(b)];
+              draw(p.clientRect?.());
+            },
+            onUpdate: (p) => {
+              [items, sel, pick] = [p.items, 0, (b) => p.command(b)];
+              draw(p.clientRect?.());
+            },
+            onKeyDown: ({ event }) => {
+              if (!items.length) return false;
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                sel = (sel + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                draw();
+                return true;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                pick(items[sel]);
+                return true;
+              }
+              return false;
+            },
+            onExit: close,
+          }),
+        }),
+      ];
+    },
+  });
+
+/** Düz metin Markdown'a benziyor mu? Tek bir tire ya da yıldız yetmez. */
+const looksLikeMarkdown = (t: string) =>
+  /^#{1,6} \S|^```|^\s*[-*] \[[ xX]\] |^\|.+\|\s*\n\|[\s:|-]+\|/m.test(t) || /\*\*[^*\n]+\*\*|\[[^\]\n]+\]\((https?:|mailto:)[^)\s]+\)/.test(t) || (t.match(/^\s*([-*+]|\d+\.) \S/gm)?.length ?? 0) > 1;
+
+/** Markdown'daki resimler internetten yüklenmez, atlanır. */
+function dropRemoteImages(node: JSONContent): JSONContent {
+  if (!node.content) return node;
+  return { ...node, content: node.content.filter((c) => c.type !== "image" || c.attrs?.asset).map(dropRemoteImages) };
+}
+
 export interface EditorHooks {
+  blocks: () => Block[];
   onChange: () => void;
   onState: () => void;
   onLink: (href: string) => void;
@@ -116,18 +242,37 @@ export function createEditor(element: HTMLElement, hooks: EditorHooks) {
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: "Yazmaya başla" }),
+      TableKit.configure({ table: { resizable: true, cellMinWidth: 60 } }),
+      Details.configure({ persist: true, HTMLAttributes: { class: "details" } }),
+      DetailsSummary,
+      DetailsContent,
+      Subscript,
+      Superscript,
+      Markdown,
+      Placeholder.configure({
+        includeChildren: true,
+        placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Bölüm başlığı" : "Yazmaya başla ya da / ile ekle"),
+      }),
+      slashMenu(hooks.blocks),
       Ink,
+      Marker,
+      FontSize,
       Secret,
       Image,
     ],
     editorProps: {
       attributes: { class: "prose", spellcheck: "false", "aria-label": "Sayfa içeriği" },
       handlePaste: (_view, event) => {
-        const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-        if (!files.length) return false;
-        void insertImages(files);
-        return true;
+        const data = event.clipboardData;
+        const files = [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+        if (files.length) {
+          void insertImages(files);
+          return true;
+        }
+        const text = data?.getData("text/plain") ?? "";
+        if (data?.getData("text/html") || editor.isActive("codeBlock") || !looksLikeMarkdown(text)) return false;
+        const doc = dropRemoteImages(editor.markdown!.parse(text));
+        return editor.commands.insertContent(doc.content ?? []);
       },
       handleDrop: (view, event, _slice, moved) => {
         const files = [...(event.dataTransfer?.files ?? [])];

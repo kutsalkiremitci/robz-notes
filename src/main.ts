@@ -4,16 +4,17 @@ import "./style.css";
 import { emitTo, listen, once } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CalendarPlus, ChevronDown, ChevronLeft, Clipboard, Copy, EllipsisVertical,
-  ExternalLink, EyeOff, Files, Folder, Heading1, Heading2, Heading3, ImagePlus, Italic, Link, List,
-  ListChecks, ListOrdered, Palette, PanelLeft, Pilcrow, Pin, Plus, Quote, Redo2, RotateCcw, Scissors, Search,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, ALargeSmall, ArrowLeft, ArrowRight, ArrowUp, Baseline, Bold, CalendarPlus, ChevronDown, ChevronLeft,
+  Clipboard, Code, Copy, EllipsisVertical, ExternalLink, EyeOff, Files, FilePlus2, Folder, Heading1, Heading2, Heading3, Highlighter, ImagePlus,
+  Italic, Link, List, ListCollapse, MessageSquareOff, Minus, RemoveFormatting, SquareArrowOutUpRight, SquareCode, Subscript, Superscript, Table,
+  ListChecks, ListOrdered, PanelLeft, Pilcrow, Pin, Plus, Quote, Redo2, RotateCcw, Scissors, Search,
   Settings as Cog, Share2, Star, Strikethrough, Tag, Trash2, Underline, Undo2, Unlink, X, type IconNode,
 } from "lucide";
 import {
-  COLORS, COLOR_NAMES, IS_PANE, api, type Boot, type Category, type Color, type Patch, type Settings, type ShieldStatus, type Summary,
+  IS_PANE, api, type Boot, type Category, type Color, type Patch, type Settings, type ShieldStatus, type Summary,
 } from "./api";
-import { closePopover, confirmBox, dialog, fail, h, icon, iconButton, initTips, menu, popover, toast, watchLayers, type Item } from "./dom";
-import { NOTE_LINK, createEditor } from "./editor";
+import { closePopover, colorField, confirmBox, dialog, dot, fail, h, icon, iconButton, initTips, menu, pickColor, popover, setColor, toast, watchLayers, type Item } from "./dom";
+import { NOTE_LINK, SIZES, createEditor, type Block, type Size } from "./editor";
 import { settingsPanel } from "./settings";
 
 type View = { kind: "all" | "starred" | "hidden" | "trash" } | { kind: "category"; id: string };
@@ -36,8 +37,14 @@ let paneActive = false;
 
 const $app = document.getElementById("app")!;
 const note = () => (current ? notes.get(current) : undefined);
+/** Alt sayfanın bağlı olduğu sayfa; değilse kendisi. */
+const rootOf = (n: Summary) => (n.parent && notes.get(n.parent)) || n;
+const childrenOf = (id: string) =>
+  [...notes.values()].filter((n) => n.parent === id && n.trashed === null).sort((a, b) => a.position - b.position || a.created - b.created);
+const isAlive = (n: Summary) => n.trashed === null && rootOf(n).trashed === null;
 const heading = (n: Summary) =>
-  n.title.trim() || (n.hidden ? "Adsız gizli sayfa" : n.snippet.slice(0, 60)) || "Adsız sayfa";
+  n.title.trim() || (n.hidden ? "Adsız gizli sayfa" : n.snippet.slice(0, 60)) || (n.parent ? "Adsız alt sayfa" : "Adsız sayfa");
+const fullHeading = (n: Summary) => (n.parent ? `${heading(rootOf(n))} › ${heading(n)}` : heading(n));
 const rect = (e: Event) => (e.currentTarget as Element).getBoundingClientRect();
 
 // ---- Tarihler ----
@@ -125,8 +132,10 @@ const body = h("div", { class: "body" });
 const linkBar = h("div", { class: "context-bar", hidden: true });
 const pageActions = h("div", { class: "page-actions" });
 const corner = h("div", { class: "corner", "aria-hidden": "true" });
+const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Alt sayfalar", hidden: true });
 const paper = h("div", { class: "paper" }, titleInput, meta, body);
-const scroller = h("div", { class: "scroller" }, paper);
+const scroller = h("div", { class: "scroller", onscroll: () => toTop.classList.toggle("on", scroller.scrollTop > 500) }, paper);
+const toTop = iconButton(ArrowUp, "Yukarı çık", () => scroller.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), { class: "icon-btn to-top" });
 const emptyState = h("div", { class: "empty", hidden: true });
 const sheetPane = h(
   "main",
@@ -134,7 +143,7 @@ const sheetPane = h(
   h("div", { class: "sheet-bar" },
     iconButton(PanelLeft, "Listeyi aç veya kapat (Ctrl+\\)", () => toggleList(), { class: "icon-btn list-toggle" }),
     toolbar, pageActions),
-  banner, scroller, linkBar, emptyState, corner,
+  banner, tabs, scroller, toTop, linkBar, emptyState, corner,
 );
 const curtain = h(
   "div",
@@ -146,6 +155,7 @@ const curtain = h(
 $app.append(rail, listPane, sheetPane, curtain);
 
 const sheet = createEditor(body, {
+  blocks: () => blocks,
   onChange: () => changed(),
   onState: () => scheduleToolbar(),
   onLink: (href) => followLink(href),
@@ -228,6 +238,7 @@ async function openNote(id: string, focus: "title" | "body" | null = null): Prom
   if (IS_PANE && id !== current) return askMain("open", id);
   const seq = ++openSeq;
   await flush();
+  if (!notes.has(id)) await reload();
   // Paneldeki son yazılan kaydedilmeden aynı sayfa burada eski hâliyle açılmasın.
   if (paneActive) await flushPane();
   if (seq !== openSeq) return;
@@ -308,6 +319,40 @@ async function newNote() {
   }
 }
 
+async function newChild() {
+  const n = note();
+  if (!n || n.trashed !== null) return;
+  try {
+    const child = await api.create(null, n.id);
+    put(child);
+    tellOther();
+    await openNote(child.id, "title");
+  } catch (e) {
+    fail(e);
+  }
+}
+
+async function changeChild(run: () => Promise<unknown>) {
+  try {
+    await flush();
+    await run();
+    await reload();
+    tellOther();
+    render();
+  } catch (e) {
+    fail(e);
+  }
+}
+
+/** Aynı sayfanın alt sayfaları arasında gezer. */
+function stepChild(delta: number) {
+  const n = note();
+  if (!n) return;
+  const root = rootOf(n);
+  const all = [root, ...childrenOf(root.id)];
+  if (all.length > 1) void openNote(all[(all.findIndex((x) => x.id === n.id) + delta + all.length) % all.length].id);
+}
+
 // ---- Yayında gizleme ----
 
 async function toggleShield() {
@@ -321,7 +366,11 @@ async function toggleShield() {
 
 async function togglePageHidden(n: Summary) {
   await patch(n.id, { field: "hidden", value: !n.hidden });
-  if (n.id === current) await reopen();
+  const open = note();
+  if (open && rootOf(open).id === rootOf(n).id) {
+    await reload();
+    await reopen();
+  }
 }
 
 /** Gizlilik değişince açık sayfayı doğru pencereye taşır. Panelde bunu ana pencere yapar. */
@@ -365,29 +414,35 @@ const updateCurtain = () => {
 
 // ---- Listeyi çizme ----
 
+/** Alt sayfalar listede ayrı satır olmaz; yalnızca aramada ve çöpte kendi başlarına görünür. */
 function visibleNotes(): Summary[] {
+  const edited = new Map<string, number>();
+  for (const n of notes.values()) if (n.parent) edited.set(n.parent, Math.max(edited.get(n.parent) ?? 0, n.updated));
+  const updated = (n: Summary) => Math.max(n.updated, edited.get(n.id) ?? 0);
   const all = [...notes.values()].filter((n) => {
-    if (hits) return hits.has(n.id) && (n.trashed !== null) === (view.kind === "trash");
+    if (hits) return hits.has(n.id) && (view.kind === "trash" ? n.trashed !== null : isAlive(n));
     if (view.kind === "trash") return n.trashed !== null;
-    if (n.trashed !== null) return false;
+    if (n.trashed !== null || n.parent) return false;
     if (view.kind === "starred") return n.starred;
     if (view.kind === "hidden") return n.hidden;
     if (view.kind === "category") return n.category === view.id;
     return true;
   });
   if (view.kind === "trash") return all.sort((a, b) => b.trashed! - a.trashed!);
-  return all.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated);
+  return all.sort((a, b) => Number(b.pinned) - Number(a.pinned) || updated(b) - updated(a));
 }
 
-function row(n: Summary) {
-  const cat = categories.find((c) => c.id === n.category);
+function row(n: Summary, active: string | undefined) {
+  const root = rootOf(n);
+  const cat = categories.find((c) => c.id === root.category);
+  const count = n.parent ? 0 : childrenOf(n.id).length;
   const el = h(
     "div",
     {
       class: "row",
       role: "option",
-      tabindex: n.id === current ? 0 : -1,
-      "aria-selected": String(n.id === current),
+      tabindex: n.id === active ? 0 : -1,
+      "aria-selected": String(n.id === active),
       "data-id": n.id,
       onclick: () => openNote(n.id),
       oncontextmenu: (e: MouseEvent) => {
@@ -406,13 +461,14 @@ function row(n: Summary) {
         } else if (e.key === "Delete" && n.trashed === null) void trash(n);
       },
     },
-    h("div", { class: "row-title" }, h("span", { class: "grow" }, heading(n)),
+    h("div", { class: "row-title" }, h("span", { class: "grow" }, fullHeading(n)),
       n.starred && icon(Star, 13), n.hidden && icon(EyeOff, 13)),
-    h("div", { class: "row-text" }, n.hidden ? "İçeriği listede gösterilmez" : n.snippet || "Boş sayfa"),
+    h("div", { class: "row-text" }, n.hidden ? "İçeriği listede gösterilmez" : n.quiet ? "Kısa açıklama gizli" : n.snippet || "Boş sayfa"),
     h("div", { class: "row-meta" }, h("span", {}, shortDate(n.updated)),
-      cat && h("span", { class: "row-cat" }, h("span", { class: "dot", "data-color": cat.color }), cat.name)),
+      count > 0 && h("span", {}, `${count} alt sayfa`),
+      cat && h("span", { class: "row-cat" }, dot(cat.color), h("span", { class: "ellipsis" }, cat.name))),
   );
-  if (n.color) el.append(h("span", { class: "dogear", "data-color": n.color }));
+  if (n.color) el.append(setColor(h("span", { class: "dogear" }), n.color));
   return el;
 }
 
@@ -430,12 +486,14 @@ function renderList() {
   const items = visibleNotes();
   const top = list.scrollTop;
   const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>(".row")?.dataset.id;
+  const open = note();
+  const active = open && (hits || view.kind === "trash" ? open.id : rootOf(open).id);
   const frag = document.createDocumentFragment();
   let last = "";
   for (const n of items.slice(0, shown)) {
     const g = view.kind === "trash" || hits ? "" : group(n);
     if (g !== last) frag.append(h("h3", { role: "presentation" }, (last = g)));
-    frag.append(row(n));
+    frag.append(row(n, active));
   }
   if (!items.length) {
     const text = hits ? "Eşleşen sayfa yok. Daha kısa bir kelime dene."
@@ -466,7 +524,8 @@ function growList() {
 
 function renderNav() {
   if (IS_PANE) return;
-  const alive = [...notes.values()].filter((n) => n.trashed === null);
+  const alive = [...notes.values()].filter((n) => n.trashed === null && !n.parent);
+  const trashed = [...notes.values()].filter((n) => n.trashed !== null).length;
   const item = (label: string, ic: IconNode | null, v: View, count: number, color?: Color | null) => {
     const on = !hits && view.kind === v.kind && (v.kind !== "category" || (view.kind === "category" && view.id === v.id));
     return h(
@@ -477,7 +536,7 @@ function renderNav() {
           const c = v.kind === "category" && categories.find((c) => c.id === v.id);
           if (c) categoryMenu(new DOMRect(e.clientX, e.clientY, 0, 0), c);
         } },
-      ic ? icon(ic) : h("span", { class: "dot-slot" }, h("span", { class: "dot", "data-color": color })),
+      ic ? icon(ic) : h("span", { class: "dot-slot" }, dot(color ?? null)),
       h("span", { class: "grow" }, label),
       count > 0 && h("span", { class: "count" }, String(count)),
     );
@@ -486,7 +545,7 @@ function renderNav() {
     item("Tüm sayfalar", Files, { kind: "all" }, alive.length),
     item("Yıldızlılar", Star, { kind: "starred" }, alive.filter((n) => n.starred).length),
     item("Gizli sayfalar", EyeOff, { kind: "hidden" }, alive.filter((n) => n.hidden).length),
-    item("Çöp", Trash2, { kind: "trash" }, notes.size - alive.length),
+    item("Çöp", Trash2, { kind: "trash" }, trashed),
     h("div", { class: "nav-head" }, h("h2", { class: "grow" }, "Kategoriler"),
       iconButton(Plus, "Yeni kategori", (e) => categoryForm(rect(e)))),
     ...categories.map((c) => item(c.name, null, { kind: "category", id: c.id }, alive.filter((n) => n.category === c.id).length, c.color)),
@@ -527,22 +586,26 @@ function clearSearch() {
 function renderMeta() {
   const n = note();
   if (!n || paneActive) return;
-  const cat = categories.find((c) => c.id === n.category);
+  const root = rootOf(n);
+  const cat = categories.find((c) => c.id === root.category);
+  const kids = n.trashed === null ? childrenOf(root.id) : [];
   meta.replaceChildren(
-    h("button", { type: "button", class: "chip", onclick: (e: Event) => pickCategory(rect(e), n), disabled: n.trashed !== null },
-      cat ? h("span", { class: "dot", "data-color": cat.color }) : icon(Folder, 14), cat?.name ?? "Kategori seç"),
+    h("button", { type: "button", class: "chip", onclick: (e: Event) => pickCategory(rect(e), root), disabled: n.trashed !== null },
+      cat ? dot(cat.color) : icon(Folder, 14), cat?.name ?? "Kategori seç"),
+    n.trashed === null && !kids.length ? h("button", { type: "button", class: "chip", onclick: () => newChild() }, icon(FilePlus2, 14), "Alt sayfa ekle") : "",
     h("span", {}, `${fmtFull.format(n.created)} tarihinde açıldı`),
     h("span", {}, `Son düzenleme ${shortDate(n.updated)}`),
   );
-  corner.dataset.color = n.color ?? "";
+  setColor(corner, root.color);
+  renderTabs(root, kids);
   const hiddenLabel = n.hidden ? "Bu sayfayı yayında göster" : "Bu sayfayı yayında gizle";
   const live = n.trashed === null;
   pageActions.replaceChildren(
     ...(live
       ? [
           iconButton(EyeOff, hiddenLabel, () => togglePageHidden(note()!), { "aria-pressed": String(n.hidden) }),
-          iconButton(Star, n.starred ? "Yıldızı kaldır" : "Yıldızla", () => patch(n.id, { field: "starred", value: !n.starred }), { "aria-pressed": String(n.starred) }),
-          iconButton(Pin, n.pinned ? "Sabitlemeyi kaldır" : "Başa sabitle", () => patch(n.id, { field: "pinned", value: !n.pinned }), { "aria-pressed": String(n.pinned) }),
+          iconButton(Star, root.starred ? "Yıldızı kaldır" : "Yıldızla", () => patch(root.id, { field: "starred", value: !root.starred }), { "aria-pressed": String(root.starred) }),
+          iconButton(Pin, root.pinned ? "Sabitlemeyi kaldır" : "Başa sabitle", () => patch(root.id, { field: "pinned", value: !root.pinned }), { "aria-pressed": String(root.pinned) }),
         ]
       : []),
     iconButton(EllipsisVertical, "Sayfa menüsü", (e) => noteMenu(rect(e), note()!)),
@@ -559,17 +622,37 @@ function renderMeta() {
   }
 }
 
+function renderTabs(root: Summary, kids: Summary[]) {
+  tabs.hidden = !kids.length;
+  const left = tabs.scrollLeft;
+  tabs.replaceChildren(
+    ...[root, ...kids].map((x) =>
+      h("button", { type: "button", role: "tab", "aria-selected": String(x.id === current),
+        onclick: () => x.id !== current && openNote(x.id),
+        oncontextmenu: (e: MouseEvent) => {
+          e.preventDefault();
+          noteMenu(new DOMRect(e.clientX, e.clientY, 0, 0), x);
+        } }, heading(x))),
+    iconButton(Plus, "Alt sayfa ekle (Ctrl+T)", () => newChild()),
+  );
+  tabs.scrollLeft = left;
+  tabs.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 function render() {
   const n = note();
   $app.classList.toggle("pane-active", paneActive);
   scroller.hidden = toolbar.hidden = pageActions.hidden = !n || paneActive;
   emptyState.hidden = !scroller.hidden;
+  if (scroller.hidden) {
+    tabs.hidden = true;
+    toTop.classList.remove("on");
+    setColor(corner, null);
+  }
   if (paneActive) {
-    corner.dataset.color = "";
     banner.hidden = true;
     emptyState.replaceChildren(icon(EyeOff, 28), h("p", {}, "Bu sayfa yayında gizli."));
   } else if (!n) {
-    corner.dataset.color = "";
     banner.hidden = true;
     emptyState.replaceChildren(
       h("p", {}, "Açık sayfa yok."),
@@ -598,22 +681,26 @@ async function patch(id: string, p: Patch) {
 async function trash(n: Summary): Promise<void> {
   if (IS_PANE) return askMain("trash", n.id);
   const order = visibleNotes();
-  const next = order[order.findIndex((x) => x.id === n.id) + 1] ?? order[order.findIndex((x) => x.id === n.id) - 1];
+  const at = order.findIndex((x) => x.id === n.id);
+  const next = n.parent ? rootOf(n) : (order[at + 1] ?? order[at - 1]);
+  const open = note();
+  const wasOpen = open && (open.id === n.id || open.parent === n.id);
   await patch(n.id, { field: "trashed", value: true });
-  if (n.id === current) await (next ? openNote(next.id) : closeNote());
+  if (wasOpen) await (next ? openNote(next.id) : closeNote());
   toast("Çöpe taşındı", { label: "Geri al", run: () => void restore(n) });
 }
 
 async function restore(n: Summary): Promise<void> {
   if (IS_PANE) return askMain("restore", n.id);
   await patch(n.id, { field: "trashed", value: false });
+  await reload();
   if (view.kind === "trash") view = { kind: "all" };
   await openNote(n.id);
 }
 
 async function deleteForever(n: Summary): Promise<void> {
   if (IS_PANE) return askMain("delete", n.id);
-  if (!(await confirmBox("Bu sayfa kalıcı silinsin mi?", `“${heading(n)}” geri getirilemez.`, "Kalıcı sil"))) return;
+  if (!(await confirmBox("Bu sayfa kalıcı silinsin mi?", `“${fullHeading(n)}”${n.parent ? "" : ", varsa alt sayfalarıyla birlikte,"} geri getirilemez.`, "Kalıcı sil"))) return;
   await purge(n.id);
 }
 
@@ -641,12 +728,24 @@ function noteMenu(at: DOMRect, n: Summary) {
     ]);
     return;
   }
+  if (n.parent) {
+    menu(at, [
+      { label: "Sola taşı", icon: ArrowLeft, run: () => changeChild(() => api.moveChild(n.id, false)) },
+      { label: "Sağa taşı", icon: ArrowRight, run: () => changeChild(() => api.moveChild(n.id, true)) },
+      { label: "Ayrı sayfa yap", icon: SquareArrowOutUpRight, run: () => changeChild(() => api.detachChild(n.id)) },
+      { label: "Paylaş", icon: Share2, run: () => share(n) },
+      null,
+      { label: "Alt sayfayı çöpe taşı", icon: Trash2, danger: true, run: () => trash(n) },
+    ]);
+    return;
+  }
   menu(at, [
     { label: n.hidden ? "Yayında göster" : "Yayında gizle", icon: EyeOff, run: () => togglePageHidden(n) },
+    { label: n.quiet ? "Kısa açıklamayı göster" : "Kısa açıklamayı gizle", icon: MessageSquareOff, run: () => patch(n.id, { field: "quiet", value: !n.quiet }) },
     { label: n.starred ? "Yıldızı kaldır" : "Yıldızla", icon: Star, run: () => patch(n.id, { field: "starred", value: !n.starred }) },
     { label: n.pinned ? "Sabitlemeyi kaldır" : "Başa sabitle", icon: Pin, run: () => patch(n.id, { field: "pinned", value: !n.pinned }) },
     null,
-    { label: "Sayfa rengi", icon: Palette, run: () => pickColor(at, n.color, (c) => patch(n.id, { field: "color", value: c })) },
+    { label: "Sayfa rengi", icon: Baseline, run: () => pickColor(at, n.color, (c) => patch(n.id, { field: "color", value: c })) },
     { label: "Kategori", icon: Tag, run: () => pickCategory(at, n) },
     null,
     { label: "Paylaş", icon: Share2, run: () => share(n) },
@@ -654,17 +753,10 @@ function noteMenu(at: DOMRect, n: Summary) {
   ]);
 }
 
-function pickColor(at: DOMRect, now: Color | null, run: (c: Color | null) => void) {
-  menu(at, [
-    { label: "Renksiz", swatch: "none", checked: !now, run: () => run(null) },
-    ...COLORS.map((c) => ({ label: COLOR_NAMES[c], swatch: c, checked: c === now, run: () => run(c) })),
-  ]);
-}
-
 function pickCategory(at: DOMRect, n: Summary) {
   menu(at, [
     ...categories.map((c) => ({
-      label: c.name, swatch: c.color ?? "none", checked: c.id === n.category,
+      label: c.name, swatch: c.color, checked: c.id === n.category,
       run: () => patch(n.id, { field: "category", value: c.id }),
     })),
     ...(n.category ? [{ label: "Kategoriden çıkar", icon: X, run: () => patch(n.id, { field: "category", value: null }) }] : []),
@@ -696,14 +788,7 @@ function categoryForm(at: DOMRect, c?: Category, done?: (c: Category) => void) {
   let color: Color | null = c?.color ?? null;
   const name = h("input", { type: "text", class: "field", placeholder: "Kategori adı", "aria-label": "Kategori adı", autocomplete: "off", maxlength: 40 });
   name.value = c?.name ?? "";
-  const swatches = h("div", { class: "swatches", role: "radiogroup", "aria-label": "Kategori rengi" });
-  const draw = () =>
-    swatches.replaceChildren(
-      ...[null, ...COLORS].map((x) =>
-        h("button", { type: "button", role: "radio", class: "swatch", "aria-checked": String(x === color), "aria-label": x ? COLOR_NAMES[x] : "Renksiz",
-          onclick: () => { color = x; draw(); } }, h("span", { class: "dot", "data-color": x ?? "none" }))),
-    );
-  draw();
+  const swatches = colorField(color, (x) => (color = x), true);
   popover(at, h("form", {
     class: "form",
     onsubmit: async (e: Event) => {
@@ -734,7 +819,9 @@ async function share(n: Summary) {
   const dlg = dialog(
     h("div", { class: "ask" },
       h("h2", {}, "Sayfayı paylaş"),
-      h("p", {}, "Dosyayı alan kişi Robz Notes'ta açınca sayfa, resimleriyle birlikte kendi notlarına eklenir."),
+      h("p", {}, childrenOf(n.id).length
+        ? "Dosyayı alan kişi Robz Notes'ta açınca sayfa, alt sayfaları ve resimleriyle birlikte kendi notlarına eklenir."
+        : "Dosyayı alan kişi Robz Notes'ta açınca sayfa, resimleriyle birlikte kendi notlarına eklenir."),
       hasSecret && h("p", { class: "warn" }, "Bu sayfada örtülü metin var. Paylaştığın kişi onu açıkça görebilir."),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: async () => {
@@ -742,6 +829,11 @@ async function share(n: Summary) {
           const text = `${titleInput.value}\n\n${ed.getText({ blockSeparator: "\n" })}`.trim();
           await navigator.clipboard.writeText(text).then(() => toast("Metin kopyalandı"), fail);
         } }, "Metni kopyala"),
+        h("button", { type: "button", class: "btn", onclick: async () => {
+          dlg.close();
+          const text = `${titleInput.value ? `# ${titleInput.value}\n\n` : ""}${ed.getMarkdown()}`;
+          await navigator.clipboard.writeText(text).then(() => toast("Markdown kopyalandı"), fail);
+        } }, "Markdown kopyala"),
         h("button", { type: "button", class: "btn primary", onclick: async () => {
           dlg.close();
           try {
@@ -779,7 +871,7 @@ function followLink(href: string) {
 
 const linkTitle = (href: string) => {
   const target = href.startsWith(NOTE_LINK) && notes.get(href.slice(NOTE_LINK.length));
-  return target ? heading(target) : href;
+  return target ? fullHeading(target) : href;
 };
 
 function linkForm(at: DOMRect) {
@@ -801,12 +893,12 @@ function linkForm(at: DOMRect) {
     const q = v.toLocaleLowerCase("tr");
     const url = asUrl(v);
     const pages = [...notes.values()]
-      .filter((n) => n.trashed === null && n.id !== current && heading(n).toLocaleLowerCase("tr").includes(q))
+      .filter((n) => isAlive(n) && n.id !== current && fullHeading(n).toLocaleLowerCase("tr").includes(q))
       .sort((a, b) => b.updated - a.updated)
       .slice(0, 6);
     options.replaceChildren(
       ...(url ? [h("button", { type: "button", onclick: () => apply(url, v) }, icon(ExternalLink, 16), h("span", { class: "grow" }, url))] : []),
-      ...pages.map((n) => h("button", { type: "button", onclick: () => apply(NOTE_LINK + n.id, heading(n)) }, icon(Files, 16), h("span", { class: "grow" }, heading(n)))),
+      ...pages.map((n) => h("button", { type: "button", onclick: () => apply(NOTE_LINK + n.id, heading(n)) }, icon(Files, 16), h("span", { class: "grow" }, fullHeading(n)))),
     );
     if (!options.children.length) options.append(h("p", {}, "Adres ornek.com gibi yazılmalı."));
   };
@@ -839,6 +931,17 @@ function renderContextBar() {
       iconButton(Unlink, "Bağlantıyı kaldır", () => sheet.chain().extendMarkRange("link").unsetLink().run()),
     );
     linkBar.hidden = false;
+  } else if (live && ed.isActive("table")) {
+    const act = (label: string, run: () => void, props = {}) => h("button", { type: "button", class: "btn small", onmousedown: (e: Event) => e.preventDefault(), onclick: run, ...props }, label);
+    linkBar.replaceChildren(
+      act("Satır ekle", () => sheet.chain().addRowAfter().run()),
+      act("Sütun ekle", () => sheet.chain().addColumnAfter().run()),
+      act("Satırı sil", () => sheet.chain().deleteRow().run()),
+      act("Sütunu sil", () => sheet.chain().deleteColumn().run()),
+      act("Başlık satırı", () => sheet.chain().toggleHeaderRow().run()),
+      iconButton(Trash2, "Tabloyu kaldır", () => sheet.chain().deleteTable().run()),
+    );
+    linkBar.hidden = false;
   } else linkBar.hidden = true;
 }
 
@@ -860,6 +963,45 @@ const align = (name: string, ic: IconNode, value: string): Tool => ({
   icon: ic, label: name, on: () => ed.isActive({ textAlign: value }), run: () => sheet.chain().setTextAlign(value).run(),
 });
 
+const today = () => sheet.chain().insertContent(`${fmtFull.format(Date.now())} `).run();
+const addImage = () => api.pickImage().then((asset) => {
+  if (asset) sheet.chain().insertContent({ type: "image", attrs: { asset } }).run();
+}, fail);
+
+/** "Ekle" menüsü ve "/" menüsü aynı listeyi kullanır. */
+const blocks: Block[] = [
+  { label: "Büyük başlık", icon: Heading1, words: "h1", run: () => sheet.chain().setHeading({ level: 1 }).run() },
+  { label: "Orta başlık", icon: Heading2, words: "h2", run: () => sheet.chain().setHeading({ level: 2 }).run() },
+  { label: "Küçük başlık", icon: Heading3, words: "h3", run: () => sheet.chain().setHeading({ level: 3 }).run() },
+  { label: "Yapılacaklar listesi", icon: ListChecks, words: "todo görev", run: () => sheet.chain().toggleTaskList().run() },
+  { label: "Madde listesi", icon: List, run: () => sheet.chain().toggleBulletList().run() },
+  { label: "Numaralı liste", icon: ListOrdered, run: () => sheet.chain().toggleOrderedList().run() },
+  { label: "Tablo", icon: Table, words: "table", run: () => sheet.chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { label: "Açılır bölüm", icon: ListCollapse, words: "gizle details", run: () => sheet.chain().setDetails().run() },
+  { label: "Alıntı", icon: Quote, run: () => sheet.chain().toggleBlockquote().run() },
+  { label: "Kod bloğu", icon: SquareCode, words: "code", run: () => sheet.chain().toggleCodeBlock().run() },
+  { label: "Ayırıcı çizgi", icon: Minus, run: () => sheet.chain().setHorizontalRule().run() },
+  { label: "Resim", icon: ImagePlus, run: addImage },
+  { label: "Bugünün tarihi", icon: CalendarPlus, run: today },
+  { label: "Alt sayfa", icon: FilePlus2, run: () => void newChild() },
+];
+
+const sizeMenu = (e: MouseEvent) => {
+  const now = ed.getAttributes("size").size as Size | undefined;
+  menu(rect(e), [
+    { label: "Normal", checked: !now, run: () => sheet.chain().setSize(null).run() },
+    ...(Object.keys(SIZES) as Size[]).map((s) => ({ label: SIZES[s], checked: s === now, run: () => sheet.chain().setSize(s).run() })),
+  ]);
+};
+const moreFormats = (e: MouseEvent) =>
+  menu(rect(e), [
+    { label: "Üst simge", icon: Superscript, checked: ed.isActive("superscript"), run: () => sheet.chain().toggleSuperscript().run() },
+    { label: "Alt simge", icon: Subscript, checked: ed.isActive("subscript"), run: () => sheet.chain().toggleSubscript().run() },
+    { label: "Kod", icon: Code, checked: ed.isActive("code"), run: () => sheet.chain().toggleCode().run() },
+    null,
+    { label: "Biçimi temizle", icon: RemoveFormatting, run: () => sheet.chain().unsetAllMarks().clearNodes().run() },
+  ]);
+
 const tools: Tool[][] = [
   [
     { icon: Undo2, label: "Geri al (Ctrl+Z)", off: () => !ed.can().undo(), run: () => sheet.chain().undo().run() },
@@ -867,12 +1009,16 @@ const tools: Tool[][] = [
   ],
   [
     { icon: Pilcrow, label: "Metin türü", caret: true, on: () => ed.isActive("heading") || ed.isActive("blockquote"), run: block },
+    { icon: ALargeSmall, label: "Yazı boyutu", caret: true, on: () => ed.isActive("size"), run: sizeMenu },
     { icon: Bold, label: "Kalın (Ctrl+B)", on: () => ed.isActive("bold"), run: () => sheet.chain().toggleBold().run() },
     { icon: Italic, label: "İtalik (Ctrl+I)", on: () => ed.isActive("italic"), run: () => sheet.chain().toggleItalic().run() },
     { icon: Underline, label: "Altı çizili (Ctrl+U)", on: () => ed.isActive("underline"), run: () => sheet.chain().toggleUnderline().run() },
     { icon: Strikethrough, label: "Üstü çizili", on: () => ed.isActive("strike"), run: () => sheet.chain().toggleStrike().run() },
-    { icon: Palette, label: "Yazı rengi", caret: true, on: () => ed.isActive("ink"), run: (e) =>
+    { icon: Baseline, label: "Yazı rengi", caret: true, on: () => ed.isActive("ink"), run: (e) =>
       pickColor(rect(e), ed.getAttributes("ink").color ?? null, (c) => sheet.chain().setInk(c).run()) },
+    { icon: Highlighter, label: "Vurgulama rengi", caret: true, on: () => ed.isActive("marker"), run: (e) =>
+      pickColor(rect(e), ed.getAttributes("marker").color ?? null, (c) => sheet.chain().setMarker(c).run()) },
+    { icon: RemoveFormatting, label: "Diğer biçimler", caret: true, on: () => ed.isActive("superscript") || ed.isActive("subscript") || ed.isActive("code"), run: moreFormats },
   ],
   [
     align("Sola hizala", AlignLeft, "left"),
@@ -887,10 +1033,8 @@ const tools: Tool[][] = [
   ],
   [
     { icon: Link, label: "Bağlantı (Ctrl+K)", on: () => ed.isActive("link"), run: (e) => linkForm(rect(e)) },
-    { icon: ImagePlus, label: "Resim ekle", run: () => api.pickImage().then((asset) => {
-      if (asset) sheet.chain().insertContent({ type: "image", attrs: { asset } }).run();
-    }, fail) },
-    { icon: CalendarPlus, label: "Bugünün tarihini ekle", run: () => sheet.chain().insertContent(`${fmtFull.format(Date.now())} `).run() },
+    { icon: ImagePlus, label: "Resim ekle", run: addImage },
+    { icon: Plus, label: "Ekle (/)", caret: true, run: (e) => menu(rect(e), blocks) },
     { icon: EyeOff, label: "Seçili metni ört", on: () => ed.isActive("secret"), run: () => {
       if (ed.state.selection.empty && !ed.isActive("secret")) toast("Önce örtmek istediğin metni seç.");
       else if (ed.state.selection.empty) sheet.chain().extendMarkRange("secret").toggleSecret().run();
@@ -938,9 +1082,9 @@ function switcher() {
   const draw = () => {
     options.replaceChildren(
       ...found.map((n, i) => {
-        const cat = categories.find((c) => c.id === n.category);
+        const cat = categories.find((c) => c.id === rootOf(n).category);
         return h("button", { type: "button", "aria-selected": String(i === sel), onclick: () => pick(n) },
-          h("span", { class: "dot", "data-color": n.color ?? "none" }), h("span", { class: "grow" }, heading(n)), cat && h("span", { class: "muted" }, cat.name));
+          dot(rootOf(n).color), h("span", { class: "grow" }, fullHeading(n)), cat && h("span", { class: "muted" }, cat.name));
       }),
     );
     if (!found.length) options.append(h("p", {}, "Eşleşen sayfa yok."));
@@ -950,7 +1094,7 @@ function switcher() {
   const refresh = async () => {
     const mine = ++seq;
     const q = input.value.trim();
-    const alive = [...notes.values()].filter((n) => n.trashed === null).sort((a, b) => b.updated - a.updated);
+    const alive = [...notes.values()].filter(isAlive).sort((a, b) => b.updated - a.updated);
     let next = alive;
     if (q) {
       const ids = new Set(await api.search(q));
@@ -979,7 +1123,10 @@ function switcher() {
 
 function step(delta: number) {
   const all = visibleNotes();
-  const next = all[all.findIndex((n) => n.id === current) + delta];
+  const open = note();
+  if (!open) return;
+  const at = all.findIndex((n) => n.id === open.id);
+  const next = all[(at < 0 ? all.findIndex((n) => n.id === rootOf(open).id) : at) + delta];
   if (next) void openNote(next.id);
 }
 
@@ -1056,11 +1203,17 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "F5" || e.key === "F3" || (mod && ["r", "g", "j"].includes(key) && !e.shiftKey)) return e.preventDefault();
   // Yenileme kısayolu; düzenleyicide sağa hizalar.
   if (mod && e.shiftKey && key === "r" && !body.contains(e.target as Node)) return e.preventDefault();
+  if (mod && (e.key === "Tab" || e.key === "PageDown" || e.key === "PageUp") && !document.querySelector("dialog")) {
+    e.preventDefault();
+    e.stopPropagation();
+    return stepChild(e.key === "PageUp" || e.shiftKey ? -1 : 1);
+  }
   if (!mod || e.altKey) return;
   const run: Record<string, () => void> = {
     n: () => void newNote(),
     p: () => (IS_PANE ? void askMain("switch") : switcher()),
     f: () => (IS_PANE ? void askMain("search") : focusSearch()),
+    t: () => void newChild(),
     k: () => !paneActive && note()?.trashed === null && linkForm(caretRect()),
     ",": () => (IS_PANE ? void askMain("settings") : openSettings()),
     "\\": toggleList,
@@ -1213,7 +1366,9 @@ async function startPane() {
     await api.paneShown(id);
     await painted();
     await api.paneFocus();
-    sheet.focusAt("end");
+    const n = note();
+    if (n?.parent && !n.title && !n.snippet && ed.isEmpty) titleInput.focus();
+    else sheet.focusAt("end");
   };
   boot = { paneWorks: true } as Boot;
   settings = await api.settings();

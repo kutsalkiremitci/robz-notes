@@ -122,7 +122,7 @@ export function settingsPanel(host: Host): HTMLElement {
         button("Veri klasörü", "Not veritabanının durduğu klasör.", "Klasörü aç", () => void api.openDataFolder().catch(fail))),
       section("Kısayollar",
         h("dl", { class: "keys-list" }, ...([
-          ["Yeni sayfa", "Ctrl+N"], ["Sayfaya geç", "Ctrl+P"], ["Önceki veya sonraki sayfa", "Alt+↑ / Alt+↓"], ["Ara", "Ctrl+F"],
+          ["Yeni sayfa", "Ctrl+N"], ["Sayfaya geç", "Ctrl+P"], ["Önceki veya sonraki sayfa", "Alt+↑ / Alt+↓"], ["Alt sayfa ekle", "Ctrl+T"], ["Alt sayfalar arasında geç", "Ctrl+Tab"], ["Ara", "Ctrl+F"], ["Tablo, başlık, liste ekle", "/"],
           ["Yayında gizle veya göster", "Ctrl+Shift+H"], ["Bağlantı ekle", "Ctrl+K"], ["Bağlantıyı aç", "Ctrl+tık"],
           ["Listeyi kapat", "Ctrl+\\"], ["Ayarlar", "Ctrl+,"],
         ] as const).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, h("kbd", {}, b))]))),

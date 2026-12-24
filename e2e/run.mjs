@@ -95,6 +95,10 @@ const paneTests = {
     await click(".row", "Hesap");
     await until("yer tutucu", `return !document.querySelector(".empty").hidden && document.querySelector(".title").value === ""`);
   },
+  async "gizli sayfanın alt sayfası da gizlidir"() {
+    await js(`const id = document.querySelector(".row[aria-selected=true]").dataset.id; window.__c = null; window.__TAURI_INTERNALS__.invoke("create_note", {category: null, parent: id}).then((n) => window.__TAURI_INTERNALS__.invoke("open_note", {id: n.id})).then(() => (window.__c = "açıldı"), (e) => (window.__c = e))`);
+    assert.match(await until("yanıt", `return window.__c`), /açılamaz/);
+  },
   async "gizlilik kalkınca içerik kaybolmadan geri gelir"() {
     await js(`document.querySelector(".row[aria-selected=true]").dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true, clientX: 300, clientY: 200}))`);
     await click(".menu button", "Yayında göster");
@@ -140,7 +144,7 @@ const appTests = {
     await keys("\uE010");
     await keys(ENTER);
     await click(".toolbar button", "Yazı rengi");
-    await click(".menu button", "Kırmızı");
+    await click(".swatch", "Kırmızı");
     await type("onemli");
     await until("renk", `return document.querySelector("[data-ink=red]")?.textContent === "onemli"`);
   },
@@ -183,9 +187,88 @@ const appTests = {
     await until("pin", `return document.querySelector(".list h3").textContent === "Sabitlenenler"`);
     await click(".page-actions button", "Sayfa menüsü");
     await click(".menu button", "Sayfa rengi");
-    await click(".menu button", "Kırmızı");
+    await click(".swatch", "Kırmızı");
     await until("renk köşesi", `return document.querySelector(".dogear[data-color=red]")`);
     await shot("2-editor");
+  },
+  async "alt sayfalar sekme olur, listede ayrı satır olmaz"() {
+    await keys(CTRL, "t");
+    await until("boş alt sayfa", `return document.activeElement.className === "title" && document.activeElement.value === "" && document.querySelectorAll(".tabs [role=tab]").length === 2`);
+    await type("Valorant");
+    await keys(ENTER);
+    await type("altsayfa icerigi");
+    await saved();
+    await keys(CTRL, "t");
+    await until("ikinci", `return document.querySelectorAll(".tabs [role=tab]").length === 3 && document.activeElement.value === ""`);
+    await type("Steam");
+    await saved();
+    assert.equal((await rows()).length, 2);
+    assert.match((await rows())[0], /2 alt sayfa/);
+    await js(`[...document.querySelectorAll(".tabs [role=tab]")].at(-1).dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true, clientX: 700, clientY: 100}))`);
+    await click(".menu button", "Sola taşı");
+    await until("sıra", `return [...document.querySelectorAll(".tabs [role=tab]")].map((t) => t.textContent).join() === "Oyun hesaplari,Steam,Valorant"`);
+    await shot("7-alt-sayfa");
+    await keys(CTRL, "\uE004");
+    await until("sonraki sekme", `return document.querySelector(".prose").textContent === "altsayfa icerigi"`);
+    await keys(CTRL, "f");
+    await type("altsayfa");
+    await until("aramada alt sayfa", `return document.querySelector(".row")?.innerText.includes("Oyun hesaplari › Valorant")`);
+    await keys(ESC);
+    await click(".tabs [role=tab]", "Oyun hesaplari");
+    await until("üst sayfa", `return document.querySelector(".title").value === "Oyun hesaplari"`);
+  },
+  async "kısa açıklama gizlenir"() {
+    await click(".page-actions button", "Sayfa menüsü");
+    await click(".menu button", "Kısa açıklamayı gizle");
+    await until("gizli açıklama", `return document.querySelector(".row").innerText.includes("Kısa açıklama gizli")`);
+    assert.ok(!(await rows()).join().includes("Kullanici"));
+    assert.match(await js(`return document.querySelector(".prose").textContent`), /Kullanici/);
+  },
+  async "RGB ile özel kategori rengi"() {
+    await click(".nav-head button", "Yeni kategori");
+    await until("form", `return document.activeElement.closest(".form")`);
+    await type("Ozel");
+    await click(".swatch", "Özel renk");
+    await js(`const set = (i, v) => { const r = document.querySelectorAll(".channel input[type=range]")[i]; r.value = v; r.dispatchEvent(new Event("input", {bubbles: true})); }; set(0, 255); set(1, 0); set(2, 128);`);
+    assert.equal(await js(`return document.querySelector(".rgb-end input").value`), "#ff0080");
+    await shot("8-rgb");
+    await click(".form button", "Kategori ekle");
+    await until("renk", `return [...document.querySelectorAll(".nav-item .dot")].some((d) => getComputedStyle(d).backgroundColor === "rgb(255, 0, 128)")`);
+  },
+  async "eğik çizgi menüsü, tablo ve markdown"() {
+    await keys(CTRL, "n");
+    await until("yeni sayfa", `return document.querySelector(".title").value === "" && document.activeElement.className === "title" && !document.querySelector(".prose").textContent`);
+    await type("Zengin");
+    await keys(ENTER);
+    await type("/tablo");
+    await until("menü", `return document.querySelector(".slash button")`);
+    await keys(ENTER);
+    await until("tablo", `return document.querySelectorAll(".prose table tr").length === 3`);
+    await type("ad");
+    await click(".context-bar button", "Satır ekle");
+    await until("satır", `return document.querySelectorAll(".prose table tr").length === 4`);
+    await js(`document.querySelector(".prose").focus()`);
+    await keys(CTRL, "\uE010");
+    for (let i = 0; i < 14; i++) await keys("\uE015");
+    const md = "## Baslik\n\n- [x] bitti\n- [ ] kaldi\n\n**kalin** ve [site](https://ornek.com)\n\n![x](https://ornek.com/a.png)\n\n> alinti\n\n" + Array.from({ length: 40 }, (_, i) => `${i + 1}. satir`).join("\n");
+    await js(`const dt = new DataTransfer(); dt.setData("text/plain", arguments[0]); const e = new Event("paste", {bubbles: true, cancelable: true}); Object.defineProperty(e, "clipboardData", {value: dt}); document.querySelector(".prose").dispatchEvent(e);`, md);
+    await until("markdown", `const p = document.querySelector(".prose"); return p.querySelector("h2")?.textContent === "Baslik" && p.querySelectorAll("li[data-checked]").length === 2 && p.querySelector("blockquote") && p.querySelector('a[href="https://ornek.com"]')`);
+    assert.equal(await js(`return document.querySelectorAll(".prose .note-img").length`), 0);
+    await until("yukarı çık", `const s = document.querySelector(".scroller"); s.scrollTop = 9999; return document.querySelector(".to-top.on")`);
+    await shot("9-zengin");
+    await click(".to-top");
+    await until("en üst", `return document.querySelector(".scroller").scrollTop === 0`);
+    await saved();
+    await shot("10-tablo");
+    await click(".page-actions button", "Sayfa menüsü");
+    await click(".menu button", "Çöpe taşı");
+    await click(".nav-item", "Çöp");
+    await click(".list-head button", "Çöpü boşalt");
+    await click(".ask button", "Çöpü boşalt");
+    await until("çöp boş", `return !document.querySelector(".row")`);
+    await click(".nav-item", "Tüm sayfalar");
+    await click(".row", "Oyun hesaplari");
+    await until("geri", `return document.querySelector(".title").value === "Oyun hesaplari"`);
   },
   async "arama ve hızlı geçiş"() {
     await keys(CTRL, "f");
@@ -279,7 +362,7 @@ try {
   await quit();
 } finally {
   driver.kill();
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 console.log(failed ? `${failed} test kaldı` : "Hepsi geçti");
 process.exit(failed ? 1 : 0);
