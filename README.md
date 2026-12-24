@@ -77,7 +77,7 @@
 <table>
   <tr>
     <td width="33%" valign="top"><b>Stays off stream</b><br>
-      Hide the whole app or only the pages you choose. The shutter at the top left shows the real state.</td>
+      Hide the whole app with one click, or mark single pages that always stay hidden. The shutter at the top left shows the real state.</td>
     <td width="33%" valign="top"><b>Covered text</b><br>
       Select a password and cover it. It is unreadable on screen, copied with a click, and kept out of Windows clipboard history.</td>
     <td width="33%" valign="top"><b>Call it from anywhere</b><br>
@@ -156,11 +156,11 @@ The app asks Windows whether hiding was really applied, and the shutter shows th
 
 ### Hiding from the stream
 
-Click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>. Under **Settings › What to hide**:
-
-- **Whole app:** the window is hidden whichever page is open.
-- **Pages I choose:** the window stays on stream. When you open a hidden page, only you see its contents.
-  Viewers see its title in the list and a note saying the page is hidden from the stream.
+- **The whole app:** click the shutter at the top left or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>. While the
+  shutter is closed, the window is hidden whichever page is open. It is closed when you first install the app.
+- **A single page:** right-click it and choose **Hide on stream**. Its content stays hidden even when the shutter is open
+  and the window is on stream. Viewers see its title in the list and **"This page is hidden on stream"** in place of its
+  content.
 
 <p align="center">
   <img src="docs/screenshots/en/04-ayarlar.png" alt="Settings: hiding from the stream, window shortcut and theme" width="92%">
