@@ -3,7 +3,7 @@
 // Sonra: pencere yöneticisi olan bir ekranda (ör. xvfb-run içinde openbox) npm run e2e. xdotool gerekir.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -360,6 +360,64 @@ const appTests = {
     for (const part of ["<strong>kalin", "hunter2", "data-ink=\"red\"", "https://notesnook.com"]) assert.ok(html.includes(part), part);
     assert.equal(await js(`return document.querySelectorAll(".row").length`), 2);
   },
+  async "sayfa parolayla kilitlenir, kodla kurtarılır"() {
+    const pass = async (i, text) => { await js(`document.querySelectorAll(".ask input[type=password]")[arguments[0]].focus()`, i); await type(text); };
+    await click(".row", "Oyun hesaplari");
+    await until("sayfa", `return document.querySelector(".title").value === "Oyun hesaplari"`);
+    await click(".page-actions button", "Sayfa menüsü");
+    await click(".menu button", "Parolayla kilitle");
+    await until("parola kutusu", `return document.activeElement.closest(".ask")`);
+    await type("uzunparola");
+    await pass(1, "baskaparola");
+    await click(".ask button", "Devam et");
+    await until("uyarı", `return document.querySelector(".ask .warn")?.textContent === "Parolalar aynı değil."`);
+    await js(`document.querySelectorAll(".ask input")[1].value = ""`);
+    await js(`document.querySelectorAll(".ask input")[0].value = ""`);
+    await pass(0, "uzunparola");
+    await pass(1, "uzunparola");
+    await click(".ask button", "Devam et");
+    await until("kodlar", `return document.querySelectorAll(".codes li").length === 5`);
+    const codes = await js(`return [...document.querySelectorAll(".codes code")].map((c) => c.textContent)`);
+    await keys(ESC);
+    assert.ok(await js(`return document.querySelector(".codes") && document.querySelector(".ask .primary").disabled`));
+    await shot("15-kodlar");
+    await click(".keep input");
+    await click(".ask button", "Bitti");
+    await until("kilitli satır", `return document.querySelector(".row[aria-selected=true] .row-text").textContent !== "" && document.querySelector('.page-actions [aria-label^="Şimdi kilitle"]')`);
+    assert.equal(await js(`return document.querySelector(".note-img").naturalWidth`), 320);
+    await js(`document.querySelector(".prose").focus()`);
+    await keys(CTRL, "\uE010");
+    await type("kilitliyken");
+    await keys(CTRL, "l");
+    await until("kilit formu", `return document.querySelector(".lock-form") && document.querySelector(".scroller").closest("[hidden]")`);
+    assert.ok(!(await js(`return document.documentElement.outerHTML`)).includes("hunter2"));
+    await shot("16-kilitli");
+    await until("odak", `return document.activeElement.closest(".lock-form")`);
+    await type("yanlisparola");
+    await keys(ENTER);
+    await until("yanlış", `return !document.querySelector(".lock-form .warn").hidden`);
+    await js(`document.querySelector(".lock-form input").select()`);
+    await type(codes[3].toLowerCase());
+    await keys(ENTER);
+    await until("yeni parola", `return document.querySelector(".ask h2")?.textContent === "Yeni parola seç"`);
+    await pass(0, "yeniparola");
+    await pass(1, "yeniparola");
+    await click(".ask .primary");
+    await until("içerik", `return !document.querySelector(".ask") && document.querySelector(".prose").textContent.includes("hunter2") && document.querySelector(".prose").textContent.includes("kilitliyken")`);
+    await keys(CTRL, "l");
+    await until("yine kilitli", `return document.activeElement.closest(".lock-form")`);
+    await type("yeniparola");
+    await keys(ENTER);
+    await until("açıldı", `return document.querySelector(".prose").textContent.includes("hunter2") && !document.querySelector(".scroller").hidden`);
+    await keys(CTRL, ",");
+    await until("güvenlik", `const b = [...document.querySelectorAll(".settings h2")].find((h) => h.textContent === "Kilit ve güvenlik"); b?.scrollIntoView(); return b && document.querySelector(".settings").innerText.includes("Kullanılmamış kod: 4")`);
+    await sleep(150);
+    await shot("17-guvenlik");
+    await click(".settings button", "Kapat");
+    await click(".page-actions button", "Sayfa menüsü");
+    await click(".menu button", "Kilidi kaldır");
+    await until("kilitsiz", `return !document.querySelector('.page-actions [aria-label^="Şimdi kilitle"]') && !document.querySelector(".scroller").hidden`);
+  },
   async "yeni sürüm bildirilir ve notları gösterilir"() {
     await keys(CTRL, ",");
     await click(".settings button", "Şimdi denetle");
@@ -377,12 +435,24 @@ const appTests = {
   },
   async "güncellemeden sonra yenilikler bir kez açılır"() {
     await quit();
-    const db = new DatabaseSync(join(home, "data", "com.robz.notes", "notes.db"));
-    db.prepare("UPDATE kv SET value = '0.0.9' WHERE key = 'version'").run();
+    // Aynı adımda eski sürümün şifresiz dosyası da sınanır: açılışta şifreli hâline taşınmalı.
+    const dir = join(home, "data", "com.robz.notes");
+    for (const f of readdirSync(dir).filter((f) => f.startsWith("notes."))) rmSync(join(dir, f));
+    const db = new DatabaseSync(join(dir, "notes.db"));
+    db.exec(`CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT, created INTEGER NOT NULL);
+      CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', doc TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', search TEXT NOT NULL DEFAULT '',
+        category TEXT REFERENCES categories(id) ON DELETE SET NULL, color TEXT, starred INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0,
+        hidden INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL, trashed INTEGER);
+      CREATE TABLE images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL);
+      CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      INSERT INTO kv VALUES ('welcomed', '1'), ('version', '0.0.9'), ('settings', '{"language":"tr"}');
+      INSERT INTO notes (id, title, doc, body, search, created, updated) VALUES ('eski', 'Eski not', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"eskiicerik"}]}]}', 'eskiicerik', 'eski not eskiicerik', 1, 1);`);
     db.close();
     await launch();
     await until("yenilikler", `return document.querySelector(".news h1")?.textContent === "Yenilikler"`);
     assert.ok(await js(`return document.querySelectorAll(".release-notes li").length > 3 && document.querySelector(".release-now")`));
+    assert.equal(await js(`return document.querySelector(".prose").textContent`), "eskiicerik");
+    assert.ok(!readdirSync(dir).some((f) => f.startsWith("notes.") && readFileSync(join(dir, f)).includes("eskiicerik")));
     await sleep(200);
     await shot("14-yenilikler");
     await quit();

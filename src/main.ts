@@ -7,7 +7,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ALargeSmall, ArrowLeft, ArrowRight, ArrowUp, Baseline, Bold, CalendarPlus, ChevronDown, ChevronLeft, CircleArrowUp,
   Clipboard, Code, Copy, EllipsisVertical, ExternalLink, EyeOff, Files, FilePlus2, Folder, Heading1, Heading2, Heading3, Highlighter, ImagePlus,
   Italic, Link, List, ListCollapse, MessageSquareOff, Minus, RemoveFormatting, SquareArrowOutUpRight, SquareCode, Subscript, Superscript, Table,
-  ListChecks, ListOrdered, PanelLeft, Pilcrow, Pin, Plus, Quote, Redo2, RotateCcw, Scissors, Search,
+  ListChecks, ListOrdered, LockKeyhole, LockKeyholeOpen, PanelLeft, Pilcrow, Pin, Plus, Quote, Redo2, RotateCcw, Scissors, Search,
   Settings as Cog, Share2, Star, Strikethrough, Tag, Trash2, Underline, Undo2, Unlink, X, type IconNode,
 } from "lucide";
 import {
@@ -18,6 +18,7 @@ import { NOTE_LINK, SIZES, createEditor, type Block, type Size } from "./editor"
 import { lang, t, type Lang } from "./i18n";
 import { settingsPanel } from "./settings";
 import { historyBox, updateBox } from "./updates";
+import { vaultFlows } from "./vault";
 
 type View = { kind: "all" | "starred" | "hidden" | "trash" } | { kind: "category"; id: string };
 
@@ -36,6 +37,8 @@ let current: string | null = null;
 let shown = PAGE_SIZE;
 /** Ana pencerede: açık sayfanın içeriği panelde mi? */
 let paneActive = false;
+/** Açık sayfa kilitli ve kasası kapalı: içerik yerine parola sorulur. */
+let sealed = false;
 
 const $app = document.getElementById("app")!;
 const note = () => (current ? notes.get(current) : undefined);
@@ -176,7 +179,7 @@ let timer = 0;
 let saving: Promise<void> = Promise.resolve();
 
 function changed() {
-  if (!current) return;
+  if (!current || sealed) return;
   dirty = true;
   clearTimeout(timer);
   timer = window.setTimeout(flush, SAVE_DELAY);
@@ -253,6 +256,7 @@ async function openNote(id: string, focus: "title" | "body" | null = null): Prom
       // İçerik bu pencereye hiç girmez; yerini tutan yazı çizildikten sonra panel üstüne gelir.
       current = id;
       paneActive = true;
+      sealed = false;
       titleInput.value = "";
       sheet.load({ type: "doc", content: [{ type: "paragraph" }] }, false);
       $app.classList.remove("list-open");
@@ -269,14 +273,17 @@ async function openNote(id: string, focus: "title" | "body" | null = null): Prom
     put(summary);
     current = id;
     await leavePane();
+    sealed = doc === null;
+    dirty = false;
     titleInput.value = n.title;
     titleInput.readOnly = n.trashed !== null;
-    sheet.load(doc, n.trashed === null);
+    sheet.load(doc ?? { type: "doc", content: [{ type: "paragraph" }] }, !!doc && n.trashed === null);
     scroller.scrollTop = 0;
     render();
     list.querySelector(".row[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
-    if (focus === "title") titleInput.focus();
-    if (focus === "body") sheet.focusAt("end");
+    if (sealed) emptyState.querySelector("input")?.focus();
+    else if (focus === "title") titleInput.focus();
+    else if (focus === "body") sheet.focusAt("end");
     $app.classList.remove("list-open");
     await painted();
     if (seq === openSeq) await settle();
@@ -296,6 +303,7 @@ async function closeNote() {
   if (paneActive) await flushPane();
   await leavePane();
   current = null;
+  sealed = false;
   dirty = false;
   titleInput.value = "";
   sheet.load({ type: "doc", content: [{ type: "paragraph" }] }, false);
@@ -329,6 +337,7 @@ async function newChild() {
   const n = note();
   if (!n || n.trashed !== null) return;
   try {
+    if (n.locked && !(await vault.ensure())) return;
     const child = await api.create(null, n.id);
     put(child);
     tellOther();
@@ -358,6 +367,46 @@ function stepChild(delta: number) {
   const all = [root, ...childrenOf(root.id)];
   if (all.length > 1) void openNote(all[(all.findIndex((x) => x.id === n.id) + delta + all.length) % all.length].id);
 }
+
+// ---- Kilit ----
+
+const vault = vaultFlows(() => (IS_PANE ? api.settleShield(current).then(() => {}) : settle()));
+
+async function lockNow() {
+  await flush();
+  if (paneActive) await flushPane();
+  if (!dirty) await api.vaultLock();
+}
+
+async function toggleLock(n: Summary) {
+  try {
+    await flush();
+    if (paneActive) await flushPane();
+    if (!(await vault.ensure())) return;
+    await api.patch(n.id, { field: "locked", value: !n.locked });
+    await reload();
+    tellOther();
+    if (current && rootOf(note()!).id === n.id && !paneActive) await openNote(current);
+    else render();
+    toast(n.locked ? t("Kilit kaldırıldı") : t("Sayfa kilitlendi"));
+  } catch (e) {
+    fail(e);
+  }
+}
+
+/** Kasa açılınca ya da kapanınca açık olan kilitli sayfayı yeniden yükler. */
+function vaultChanged() {
+  if (current && !paneActive && note()?.locked) void openNote(current, sealed ? "body" : null);
+}
+
+let touched = 0;
+/** Kilit süresi, uygulama kullanıldıkça baştan başlar. */
+function touch() {
+  if (Date.now() - touched < 10_000) return;
+  touched = Date.now();
+  void api.touch();
+}
+for (const e of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(e, touch, { capture: true, passive: true });
 
 // ---- Yayında gizleme ----
 
@@ -468,8 +517,8 @@ function row(n: Summary, active: string | undefined) {
       },
     },
     h("div", { class: "row-title" }, h("span", { class: "grow" }, fullHeading(n)),
-      n.starred && icon(Star, 13), n.hidden && icon(EyeOff, 13)),
-    h("div", { class: "row-text" }, n.hidden ? t("İçeriği listede gösterilmez") : n.quiet ? t("Kısa açıklama gizli") : n.snippet || t("Boş sayfa")),
+      n.starred && icon(Star, 13), n.locked && icon(LockKeyhole, 13), n.hidden && icon(EyeOff, 13)),
+    h("div", { class: "row-text" }, n.hidden ? t("İçeriği listede gösterilmez") : n.locked ? t("Kilitli") : n.quiet ? t("Kısa açıklama gizli") : n.snippet || t("Boş sayfa")),
     h("div", { class: "row-meta" }, h("span", {}, shortDate(n.updated)),
       count > 0 && h("span", {}, count === 1 ? t("1 alt sayfa") : t("{0} alt sayfa", count)),
       cat && h("span", { class: "row-cat" }, dot(cat.color), h("span", { class: "ellipsis" }, cat.name))),
@@ -591,7 +640,7 @@ function clearSearch() {
 
 function renderMeta() {
   const n = note();
-  if (!n || paneActive) return;
+  if (!n || paneActive || sealed) return;
   const root = rootOf(n);
   const cat = categories.find((c) => c.id === root.category);
   const kids = n.trashed === null ? childrenOf(root.id) : [];
@@ -607,6 +656,7 @@ function renderMeta() {
   const hiddenLabel = n.hidden ? t("Bu sayfayı yayında göster") : t("Bu sayfayı yayında gizle");
   const live = n.trashed === null;
   pageActions.replaceChildren(
+    ...(n.locked ? [iconButton(LockKeyhole, t("Şimdi kilitle (Ctrl+L)"), () => void lockNow())] : []),
     ...(live
       ? [
           iconButton(EyeOff, hiddenLabel, () => togglePageHidden(note()!), { "aria-pressed": String(n.hidden) }),
@@ -648,14 +698,22 @@ function renderTabs(root: Summary, kids: Summary[]) {
 function render() {
   const n = note();
   $app.classList.toggle("pane-active", paneActive);
-  scroller.hidden = toolbar.hidden = pageActions.hidden = !n || paneActive;
+  scroller.hidden = toolbar.hidden = pageActions.hidden = !n || paneActive || sealed;
   emptyState.hidden = !scroller.hidden;
   if (scroller.hidden) {
     tabs.hidden = true;
     toTop.classList.remove("on");
     setColor(corner, null);
   }
-  if (paneActive) {
+  if (!sealed) delete emptyState.dataset.lock;
+  if (n && sealed) {
+    banner.hidden = true;
+    // Yazılmakta olan parola, liste tazelenince silinmesin.
+    if (emptyState.dataset.lock !== n.id) {
+      emptyState.dataset.lock = n.id;
+      emptyState.replaceChildren(icon(LockKeyhole, 28), vault.form(fullHeading(n), () => {}));
+    }
+  } else if (paneActive) {
     banner.hidden = true;
     emptyState.replaceChildren(icon(EyeOff, 28), h("p", {}, t("Bu sayfa yayında gizli.")));
   } else if (!n) {
@@ -747,6 +805,7 @@ function noteMenu(at: DOMRect, n: Summary) {
   }
   menu(at, [
     { label: n.hidden ? t("Yayında göster") : t("Yayında gizle"), icon: EyeOff, run: () => togglePageHidden(n) },
+    { label: n.locked ? t("Kilidi kaldır") : t("Parolayla kilitle"), icon: n.locked ? LockKeyholeOpen : LockKeyhole, run: () => void toggleLock(n) },
     { label: n.quiet ? t("Kısa açıklamayı göster") : t("Kısa açıklamayı gizle"), icon: MessageSquareOff, run: () => patch(n.id, { field: "quiet", value: !n.quiet }) },
     { label: n.starred ? t("Yıldızı kaldır") : t("Yıldızla"), icon: Star, run: () => patch(n.id, { field: "starred", value: !n.starred }) },
     { label: n.pinned ? t("Sabitlemeyi kaldır") : t("Başa sabitle"), icon: Pin, run: () => patch(n.id, { field: "pinned", value: !n.pinned }) },
@@ -817,6 +876,7 @@ function categoryForm(at: DOMRect, c?: Category, done?: (c: Category) => void) {
 // ---- Paylaşma ----
 
 async function share(n: Summary) {
+  if (n.locked && !usesPane(n) && !(await vault.ensure())) return;
   if (n.id !== current) await openNote(n.id);
   // Gizli sayfanın içeriği panelde; paylaşma kutusu da orada açılır.
   if (paneActive) return void emitTo("pane", "pane-share", n.id);
@@ -828,6 +888,7 @@ async function share(n: Summary) {
       h("p", {}, childrenOf(n.id).length
         ? t("Dosyayı alan kişi Robz Notes'ta açınca sayfa, alt sayfaları ve resimleriyle birlikte kendi notlarına eklenir.")
         : t("Dosyayı alan kişi Robz Notes'ta açınca sayfa, resimleriyle birlikte kendi notlarına eklenir.")),
+      n.locked && h("p", { class: "warn" }, t("Bu sayfa kilitli. Dosyayı alan kişi onu parolasız açar.")),
       hasSecret && h("p", { class: "warn" }, t("Bu sayfada örtülü metin var. Paylaştığın kişi onu açıkça görebilir.")),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: async () => {
@@ -940,11 +1001,11 @@ function renderContextBar() {
   } else if (live && ed.isActive("table")) {
     const act = (label: string, run: () => void, props = {}) => h("button", { type: "button", class: "btn small", onmousedown: (e: Event) => e.preventDefault(), onclick: run, ...props }, label);
     linkBar.replaceChildren(
-      act("Satır ekle", () => sheet.chain().addRowAfter().run()),
-      act("Sütun ekle", () => sheet.chain().addColumnAfter().run()),
-      act("Satırı sil", () => sheet.chain().deleteRow().run()),
-      act("Sütunu sil", () => sheet.chain().deleteColumn().run()),
-      act("Başlık satırı", () => sheet.chain().toggleHeaderRow().run()),
+      act(t("Satır ekle"), () => sheet.chain().addRowAfter().run()),
+      act(t("Sütun ekle"), () => sheet.chain().addColumnAfter().run()),
+      act(t("Satırı sil"), () => sheet.chain().deleteRow().run()),
+      act(t("Sütunu sil"), () => sheet.chain().deleteColumn().run()),
+      act(t("Başlık satırı"), () => sheet.chain().toggleHeaderRow().run()),
       iconButton(Trash2, t("Tabloyu kaldır"), () => sheet.chain().deleteTable().run()),
     );
     linkBar.hidden = false;
@@ -1186,6 +1247,7 @@ function openSettings() {
       os: boot.os,
       version: boot.version,
       update: updateSettings,
+      vault,
       checkUpdate: () => void checkUpdate(true),
       history: () => historyBox(boot.version, (d) => fmtFull.format(d)),
       setLanguage: (language) => void setLanguage(language),
@@ -1268,6 +1330,7 @@ document.addEventListener("keydown", (e) => {
     ",": () => (IS_PANE ? void askMain("settings") : openSettings()),
     "\\": toggleList,
     s: () => void flush(),
+    l: () => void lockNow(),
   };
   const action = e.shiftKey ? (key === "h" ? () => void (IS_PANE ? togglePageHidden(note()!) : toggleShield()) : undefined) : run[key];
   // AltGr'siz Türkçe klavyede ters bölü yok; fiziksel tuşu da kabul et.
@@ -1381,7 +1444,8 @@ async function startMain() {
   if (first) await openNote(first);
   else await closeNote();
   await api.ready();
-  if (first && !paneActive) sheet.focusAt("end");
+  if (first && !paneActive && !sealed) sheet.focusAt("end");
+  await listen("vault-idle", () => void lockNow());
 
   if (sessionStorage.getItem("settings")) {
     sessionStorage.removeItem("settings");
@@ -1426,7 +1490,8 @@ async function startPane() {
     await painted();
     await api.paneFocus();
     const n = note();
-    if (n?.parent && !n.title && !n.snippet && ed.isEmpty) titleInput.focus();
+    if (sealed) emptyState.querySelector("input")?.focus();
+    else if (n?.parent && !n.title && !n.snippet && ed.isEmpty) titleInput.focus();
     else sheet.focusAt("end");
   };
   boot = { paneWorks: true } as Boot;
@@ -1459,6 +1524,7 @@ async function startPane() {
 async function start() {
   initTips();
   await listen("focus-changed", () => settings && updateCurtain());
+  await listen("vault-changed", vaultChanged);
   await listen("notes-changed", () => void refresh().catch(fail));
   await (IS_PANE ? startPane() : startMain());
   updateCurtain();

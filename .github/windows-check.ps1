@@ -11,6 +11,9 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
   public struct RECT { public int L, T, R, B; }
 }
 "@
@@ -51,14 +54,11 @@ function AppWindows($process) {
   $script:found
 }
 
-$setup = (Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)[0].FullName
+$setup = (Resolve-Path check/old.exe).Path
 
-# Sihirbazın sayfaları. Dil, Windows'un arayüz dilidir; Türkçesi NSIS'e verilen dil kaydıyla açılır.
-$key = "HKCU:\Software\Robz\Robz Notes"
-foreach ($lang in @(@("en", "1033"), @("tr", "1055"))) {
-  New-Item -Force $key | Out-Null
-  Set-ItemProperty $key "Installer Language" $lang[1]
-  Start-Process $setup
+# Sihirbaz Windows'un dilinde açılır; makine İngilizce olduğu için Türkçesi ayrı derlenir.
+foreach ($lang in @(@("en", $setup), @("tr", (Resolve-Path check/tr.exe).Path))) {
+  Start-Process $lang[1]
   Start-Sleep 6
   $shell = New-Object -ComObject WScript.Shell
   foreach ($page in 1..5) {
@@ -66,14 +66,17 @@ foreach ($lang in @(@("en", "1033"), @("tr", "1055"))) {
     Log "setup-$($lang[0])-$page" $image
     $image.Dispose()
     if ($page -lt 5) {
-      $w = AppWindows "*setup*"
+      $w = AppWindows ([IO.Path]::GetFileNameWithoutExtension($lang[1]))
       if ($w) { [void][Win]::SetForegroundWindow($w[0].Handle) }
       $shell.SendKeys("{ENTER}")
       Start-Sleep $(if ($page -eq 3) { 12 } else { 3 })
     }
   }
-  Get-Process "*setup*", "robz-notes" -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process "old", "tr", "robz-notes" -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep 2
+  # İkinci dil de temiz bir bilgisayardaki gibi açılsın.
+  Start-Process "$env:LOCALAPPDATA\Robz Notes\uninstall.exe" "/S" -Wait
+  Start-Sleep 4
 }
 
 # Sessiz kurulum, Robz Hub'ın kullandığı yol.
@@ -122,3 +125,37 @@ Log "app-visible" $shown
 "Gizleme kapalıyken değişen nokta: $diff / $total"
 if ($diff -lt $total * 0.5) { throw "Gizleme kapalıyken pencere görünmeliydi" }
 "Tamam: pencere gizliyken yakalamada yok, gizleme kapanınca var."
+
+# Kayıt şifreli mi, anahtar bu hesaba bağlı mı ve uygulama yeniden açılınca notlar okunuyor mu?
+$data = "$env:APPDATA\com.robz.notes"
+[void]$windows[0]
+Get-Process "robz-notes" | ForEach-Object { [void]$_.CloseMainWindow() }
+Start-Sleep 4
+if (Get-Process "robz-notes" -ErrorAction SilentlyContinue) { throw "Uygulama kapanmadı" }
+$head = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$data\notes.db")[0..14])
+if ($head -eq "SQLite format 3") { throw "Not dosyası şifresiz" }
+if ((Get-Item "$data\notes.key").Length -lt 100) { throw "Anahtar DPAPI ile korunmamış" }
+
+# Güncelleme: 9.0.0 çalışırken 9.0.1 bulunur, düğmeyle kurulur ve uygulama yeni sürümle geri açılır.
+@{ version = "9.0.1"; notes = "- **Test.** Update check."; platforms = @{ "windows-x86_64" = @{
+      url = "http://127.0.0.1:8099/new.exe"; signature = (Get-Content check/new.exe.sig -Raw).Trim() } } } |
+  ConvertTo-Json -Depth 5 | ForEach-Object { [IO.File]::WriteAllText("$PWD\check\latest.json", $_) }
+$server = Start-Process python "-m http.server 8099 --bind 127.0.0.1 --directory check" -PassThru -WindowStyle Hidden
+Start-Sleep 2
+Start-Process $exe
+Start-Sleep 12
+$w = (AppWindows "robz-notes")[0]
+Log "restarted" (Shot "update-1-restarted")
+[void][Win]::SetForegroundWindow($w.Handle)
+[Win]::Click($w.Rect.L + 90, $w.Rect.B - 95)
+Start-Sleep 2
+Log "update" (Shot "update-2-dialog")
+(New-Object -ComObject WScript.Shell).SendKeys("{ENTER}")
+Start-Sleep 30
+Log "updated" (Shot "update-3-after")
+Stop-Process $server
+$version = (Get-Item $exe).VersionInfo.ProductVersion
+"Güncellemeden sonra sürüm: $version"
+if ($version -notlike "9.0.1*") { throw "Güncelleme kurulmadı" }
+if (-not (AppWindows "robz-notes")) { throw "Uygulama güncellemeden sonra açılmadı" }
+"Tamam: şifreli kayıt yeniden açıldı ve güncelleme kuruldu."
