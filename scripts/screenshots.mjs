@@ -34,7 +34,7 @@ function bridge({ notes, categories, settings, last, lang }) {
   };
   const commands = {
     get_lang: () => lang,
-    boot: () => ({ settings, notes: notes.map(summary), categories, last, updatedFrom: null, paneWorks: true, os: "windows", version: "0.1.0" }),
+    boot: () => ({ settings, notes: notes.map(summary), categories, last, updatedFrom: null, paneWorks: true, os: "windows", version: "1.0.0" }),
     list_notes: () => notes.map(summary),
     open_note: ({ id }) => find(id),
     settle_shield: ({ id }) => shield(id),
