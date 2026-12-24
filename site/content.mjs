@@ -42,9 +42,8 @@ export default {
       items: [
         ["Yazı", "Başlık, yazı boyutu, renk, vurgulama, hizalama, yapılacaklar, tablo, açılır bölüm ve resim. / yazınca ekleme menüsü açılır."],
         ["Alt sayfalar", "Bir sayfanın içinde sekme sekme başka sayfalar aç. Ctrl+T ekler, Ctrl+Tab geçer."],
-        ["Markdown", "Markdown olarak yapıştır, Markdown olarak kopyala."],
+        ["Markdown ve bağlantılar", "Markdown olarak yapıştır ve kopyala. Web adresine ya da başka bir sayfana bağlantı ver."],
         ["Kilitli sayfalar", "Seçtiğin sayfayı parolayla kilitle. Yazıları ve resimleri ayrıca şifrelenir, aramada çıkmaz. Ctrl+L hemen kapatır."],
-        ["Bağlantılar", "Web adresine ya da başka bir sayfana bağlantı ver."],
         ["Hızlı geçiş", "Ctrl+P'ye bas, sayfanın adını yaz, geç."],
         ["Arama", "Türkçe harfleri tanır: “isik” yazınca “ışık” da çıkar."],
         ["Düzen", "Kategori, yıldız, sabitleme ve çöp. On iki hazır renk, istersen kendi RGB rengin."],
@@ -125,9 +124,8 @@ export default {
       items: [
         ["Writing", "Headings, text size, colour, highlight, alignment, to-dos, tables, collapsible sections and images. Type / to insert."],
         ["Subpages", "Open more pages as tabs inside a page. Ctrl+T adds one, Ctrl+Tab switches."],
-        ["Markdown", "Paste Markdown in, copy Markdown out."],
+        ["Markdown and links", "Paste Markdown in, copy it out. Link to a web address or to another one of your pages."],
         ["Locked pages", "Lock a page with a password. Its text and images are encrypted separately and stay out of search. Ctrl+L closes it right away."],
-        ["Links", "Link to a web address or to another one of your pages."],
         ["Quick switch", "Press Ctrl+P, type a page name, go."],
         ["Search", "Knows Turkish letters: “isik” also finds “ışık”."],
         ["Order", "Categories, stars, pins and a trash. Twelve ready colours, or your own RGB."],
