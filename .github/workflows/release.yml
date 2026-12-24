@@ -1,0 +1,91 @@
+# Sürüm yayınlama: "vX.Y.Z" etiketi gönderilince kurulum dosyaları derlenir ve GitHub sürümüne yüklenir.
+#
+#   1. Sürüm numarasını üç dosyada aynı yap: package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json
+#   2. CHANGELOG.md'ye "## X.Y.Z" başlığıyla notları yaz
+#   3. git tag vX.Y.Z && git push origin vX.Y.Z
+#
+# Dosya adları sabittir: README'deki bağlantılar ve Robz Hub onları bu adlarla bulur.
+
+name: Sürüm
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, args: "--bundles nsis" }
+          - { os: ubuntu-22.04, args: "--bundles deb,rpm,appimage" }
+          - { os: macos-latest, args: "--bundles dmg --target universal-apple-darwin" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - name: Sürüm numaraları etiketle aynı mı
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$(node -p 'require("./package.json").version')" = "$v"
+          test "$(node -p 'require("./src-tauri/tauri.conf.json").version')" = "$v"
+          grep -q "^version = \"$v\"" src-tauri/Cargo.toml
+          grep -q "^## $v" CHANGELOG.md
+      - name: Derleme gereksinimleri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev rpm libfuse2 file
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test
+        working-directory: src-tauri
+      - run: npx tauri build ${{ matrix.args }}
+      - name: Dosyaları adlandır
+        run: |
+          mkdir out
+          b=src-tauri/target/release/bundle
+          case "$RUNNER_OS" in
+            Windows) cp $b/nsis/*-setup.exe out/RobzNotes-Setup.exe ;;
+            Linux)
+              cp $b/deb/*.deb out/RobzNotes-Linux-amd64.deb
+              cp $b/rpm/*.rpm out/RobzNotes-Linux-x86_64.rpm
+              cp $b/appimage/*.AppImage out/RobzNotes-Linux-amd64.AppImage ;;
+            macOS) cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/RobzNotes-macOS.dmg ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}
+          path: out/
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: GitHub sürümünü oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          awk -v h="## $v" '$0 == h {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --title "Robz Notes $v" --notes-file notes.md
