@@ -1435,18 +1435,25 @@ mod tests {
     #[test]
     #[ignore]
     fn speed() {
-        let s = store();
-        s.db.execute_batch("BEGIN").unwrap();
+        // Gerçek açılış ve arama süresi için bellekte değil, şifreli dosyada ölçülür.
+        let dir = std::env::temp_dir().join(format!("robz-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = Store::open(crate::disk::open(&dir).unwrap()).unwrap();
         let text = "Lorem ipsum yayında gizli sayfa ışık ".repeat(50);
         for i in 0..10_000 {
             s.create(&format!("Sayfa {i}"), &doc(&text), None).unwrap();
         }
-        s.db.execute_batch("COMMIT").unwrap();
+        drop(s);
+        let t = std::time::Instant::now();
+        let s = Store::open(crate::disk::open(&dir).unwrap()).unwrap();
+        println!("Açılış: {:?}", t.elapsed());
         let t = std::time::Instant::now();
         s.list().unwrap();
         println!("10.000 sayfa listeleme: {:?}", t.elapsed());
         let t = std::time::Instant::now();
         s.search("sayfa 9999").unwrap();
         println!("10.000 sayfada arama: {:?}", t.elapsed());
+        drop(s);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
