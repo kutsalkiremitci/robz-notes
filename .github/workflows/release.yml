@@ -1,8 +1,8 @@
-# Sürüm yayınlama: "vX.Y.Z" etiketi gönderilince kurulum dosyaları derlenir ve GitHub sürümüne yüklenir.
+# Sürüm yayınlama: Actions sayfasından başlatılınca kurulum dosyaları derlenir ve GitHub sürümüne yüklenir.
 #
 #   1. Sürüm numarasını üç dosyada aynı yap: package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json
 #   2. CHANGELOG.md'ye "## X.Y.Z" başlığıyla notları yaz
-#   3. git tag vX.Y.Z && git push origin vX.Y.Z
+#   3. Actions > Sürüm > Run workflow. Etiketi, taslak yayınlanınca GitHub oluşturur.
 #
 # Uygulama içi güncelleme için TAURI_SIGNING_PRIVATE_KEY depo sırrı gerekir. Anahtar kaybolursa yüklü uygulamalar
 # yeni sürümü kabul etmez; yedeğini depo dışında sakla.
@@ -15,10 +15,7 @@
 name: Sürüm
 
 on:
-  push:
-    tags: ["v*"]
-  # Actions sayfasındaki "Run workflow" düğmesi: sürüm numarasını package.json'dan alır. Etiket, taslak
-  # yayınlanınca oluşur.
+  # Etiketle başlamaz: taslak yayınlanınca oluşan etiket aynı sürümü bir daha derletirdi.
   workflow_dispatch:
 
 permissions:
@@ -52,10 +49,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - name: Sürüm numaraları etiketle aynı mı
+      - name: Sürüm numaraları aynı mı
         run: |
           v="$(node -p 'require("./package.json").version')"
-          test "$GITHUB_REF_TYPE" != tag || test "$GITHUB_REF_NAME" = "v$v"
           test "$(node -p 'require("./src-tauri/tauri.conf.json").version')" = "$v"
           grep -q "^version = \"$v\"" src-tauri/Cargo.toml
           grep -q "^## $v" CHANGELOG.md
