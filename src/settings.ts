@@ -1,5 +1,5 @@
 import { X } from "lucide";
-import { api, type Settings, type ShieldStatus } from "./api";
+import { api, type Settings, type ShieldStatus, type VaultState } from "./api";
 import { LANGUAGES, fail, flag, h, iconButton } from "./dom";
 import { lang, t, type Lang } from "./i18n";
 
@@ -13,6 +13,7 @@ interface Host {
   close: () => void;
   importFiles: () => void;
   backup: () => void;
+  vault: { create: () => Promise<boolean>; change: () => Promise<boolean>; renewCodes: () => Promise<boolean> };
   checkUpdate: () => void;
   history: () => void;
 }
@@ -108,6 +109,14 @@ export function settingsPanel(host: Host): HTMLElement {
 
   const section = (title: string, ...rows: (HTMLElement | false)[]) => h("section", {}, h("h2", {}, title), ...rows);
 
+  let vault: VaultState | null = null;
+  const loadVault = () => api.vaultState().then((v) => {
+    vault = v;
+    draw();
+  }, fail);
+  const vaultButton = (label: string, detail: string, action: string, run: () => Promise<boolean>) =>
+    button(label, detail, action, () => void run().then(loadVault, fail));
+
   function draw() {
     const s = host.get();
     const active = document.activeElement?.getAttribute("data-key");
@@ -121,6 +130,17 @@ export function settingsPanel(host: Host): HTMLElement {
         h("p", { class: "note" }, shieldNote()),
         h("p", { class: "note" }, t("Dosya seçme pencereleri işletim sistemine aittir ve yayında görünür.")),
         toggle(t("Başka pencereye geçince ört"), t("Notların üstü kapanır, pencereye tıklayınca açılır."), "curtain")),
+      section(t("Kilit ve güvenlik"),
+        vault !== null && (vault.exists
+          ? vaultButton(t("Kilit parolası"), t("Sayfa menüsünden kilitlediğin sayfalar bu parolayla şifrelenir."), t("Parolayı değiştir"), host.vault.change)
+          : vaultButton(t("Kilit parolası"), t("Sayfa menüsünden kilitlediğin sayfalar bu parolayla şifrelenir."), t("Parola oluştur"), host.vault.create)),
+        !!vault?.exists && vaultButton(t("Kurtarma kodları"), t("Kullanılmamış kod: {0}. Yenileyince eskileri çalışmaz.", vault.codesLeft), t("Kodları yenile"), host.vault.renewCodes),
+        choice(t("Kilitli sayfaları kendiliğinden kapat"), t("Uygulamayı bu süre kullanmazsan parola yeniden sorulur."), "lockAfter",
+          [[1, t("1 dakika")], [5, t("5 dakika")], [15, t("15 dakika")], [0, t("Uygulama kapanınca")]]),
+        h("p", { class: "note" }, host.os === "windows"
+          ? t("Bütün notların diskte şifrelidir ve yalnızca bu Windows hesabında açılır. Dosyayı kopyalayan biri okuyamaz. Windows'u sıfırlamadan ya da bilgisayar değiştirmeden önce yedek al.")
+          : t("Bütün notların diskte şifrelidir. Bu sistemde anahtar aynı klasörde durur ve yalnızca senin hesabın okuyabilir; önemli sayfaları ayrıca kilitle.")),
+        h("p", { class: "note" }, t("Bilgisayarında senin hesabınla çalışan bir virüs açık notlarını yine de görebilir. Kilitli sayfaları kilit kapalıyken okuyamaz, ama kilidi açtığında ekranı ve yazdığın parolayı görebilir."))),
       section(t("Pencere"),
         shortcutField(),
         toggle(t("Her zaman üstte tut"), t("Pencere oyunun ve diğer programların önünde kalır. Tam ekran oyunlarda çalışmayabilir."), "alwaysOnTop")),
@@ -129,7 +149,7 @@ export function settingsPanel(host: Host): HTMLElement {
         choice(t("Tema"), "", "theme", [["dark", t("Koyu")], ["light", t("Açık")], ["system", t("Sistem")]]),
         choice(t("Yazı boyutu"), "", "textSize", [[15, t("Küçük")], [17, t("Orta")], [20, t("Büyük")]])),
       section(t("Notların"),
-        h("p", { class: "note" }, t("Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, notların internete gönderilmez. Dosya şifreli değildir: bilgisayarına erişebilen biri okuyabilir.")),
+        h("p", { class: "note" }, t("Notların yalnızca bu bilgisayarda durur. Hesap ve izleme yoktur, notların internete gönderilmez. Yedek dosyası şifreli değildir, yalnızca kilitli sayfalar içinde de kilitli kalır.")),
         button(t("Yedek al"), t("Tüm sayfalar ve resimler tek dosyaya kaydedilir."), t("Yedek al"), host.backup),
         button(t("İçe aktar"), t("Yedeğini veya sana gönderilen .robznote dosyasını ekler."), t("Dosya seç"), host.importFiles),
         choice(t("Çöpü kendiliğinden boşalt"), "", "trashDays", [[7, t("7 gün")], [30, t("30 gün")], [0, t("Hiçbir zaman")]]),
@@ -141,7 +161,7 @@ export function settingsPanel(host: Host): HTMLElement {
       section(t("Kısayollar"),
         h("dl", { class: "keys-list" }, ...([
           [t("Yeni sayfa"), "Ctrl+N"], [t("Sayfaya geç"), "Ctrl+P"], [t("Önceki veya sonraki sayfa"), "Alt+↑ / Alt+↓"], [t("Alt sayfa ekle"), "Ctrl+T"], [t("Alt sayfalar arasında geç"), "Ctrl+Tab"], [t("Ara"), "Ctrl+F"], [t("Tablo, başlık, liste ekle"), "/"],
-          [t("Yayında gizle veya göster"), "Ctrl+Shift+H"], [t("Bağlantı ekle"), "Ctrl+K"], [t("Bağlantıyı aç"), t("Ctrl+tık")],
+          [t("Yayında gizle veya göster"), "Ctrl+Shift+H"], [t("Kilitli sayfaları kapat"), "Ctrl+L"], [t("Bağlantı ekle"), "Ctrl+K"], [t("Bağlantıyı aç"), t("Ctrl+tık")],
           [t("Listeyi kapat"), "Ctrl+\\"], [t("Ayarlar"), "Ctrl+,"],
         ] as const).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, h("kbd", {}, b))]))),
       h("p", { class: "note" }, t("Robz Notes {0}, MIT lisanslı açık kaynak.", host.version)),
@@ -149,6 +169,7 @@ export function settingsPanel(host: Host): HTMLElement {
     if (active) content.querySelector<HTMLElement>(`[data-key="${active}"]`)?.focus();
   }
   draw();
+  void loadVault();
 
   return h("div", { class: "settings" },
     h("header", {}, h("h1", { class: "grow" }, t("Ayarlar")), iconButton(X, t("Kapat"), host.close, { "data-tip": null })),

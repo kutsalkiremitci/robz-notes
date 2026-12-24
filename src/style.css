@@ -288,6 +288,15 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .ask p.warn { color: var(--orange); }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .switcher { padding: 10px; display: grid; gap: 8px; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.lock-form { display: grid; gap: 12px; width: min(320px, calc(100vw - 48px)); justify-items: stretch; text-align: center; }
+.lock-form h1 { color: var(--text); font-size: 22px; overflow-wrap: anywhere; }
+.lock-form .warn { color: var(--orange); }
+.lock-form .field { text-align: center; }
+.codes { display: grid; gap: 6px; padding: 14px 16px; border-radius: 10px; background: var(--paper); list-style: none; }
+.codes code { font-family: var(--mono); font-size: 16px; letter-spacing: 0.02em; user-select: text; }
+.keep { display: flex; align-items: flex-start; gap: 10px; }
+.keep input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--blue); }
 .field.big { height: 44px; font-size: 17px; }
 
 .dialog.wide { width: min(680px, calc(100vw - 32px)); height: calc(100vh - 48px); overflow: hidden; }

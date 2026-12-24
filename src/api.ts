@@ -33,6 +33,8 @@ export interface Summary {
   hidden: boolean;
   /** Kısa açıklama listede hiç gösterilmez. */
   quiet: boolean;
+  /** Parolayla kilitli. */
+  locked: boolean;
   parent: string | null;
   position: number;
   created: number;
@@ -41,7 +43,8 @@ export interface Summary {
 }
 
 export interface Note extends Summary {
-  doc: JSONContent;
+  /** Kilitli sayfanın kasası kapalıysa `null`. */
+  doc: JSONContent | null;
 }
 
 export interface Category {
@@ -62,6 +65,8 @@ export interface Settings {
   textSize: number;
   trashDays: number;
   checkUpdates: boolean;
+  /** Dakika. 0: uygulama kapanana kadar. */
+  lockAfter: number;
 }
 
 export interface ShieldStatus {
@@ -82,6 +87,14 @@ export interface Boot {
   version: string;
 }
 
+export interface VaultState {
+  exists: boolean;
+  unlocked: boolean;
+  codesLeft: number;
+  /** Kurtarma koduyla açıldı; yeni parola seçilmeli. */
+  recovered: boolean;
+}
+
 export interface UpdateInfo {
   version: string;
   notes: string;
@@ -91,7 +104,7 @@ export interface UpdateInfo {
 export type Patch =
   | { field: "category"; value: string | null }
   | { field: "color"; value: Color | null }
-  | { field: "starred" | "pinned" | "hidden" | "quiet" | "trashed"; value: boolean };
+  | { field: "starred" | "pinned" | "hidden" | "quiet" | "locked" | "trashed"; value: boolean };
 
 export interface Rect {
   x: number;
@@ -140,6 +153,14 @@ export const api = {
   paneClose: () => invoke<void>("pane_close"),
   paneRect: (rect: Rect) => invoke<void>("pane_rect", { rect }),
   paneSuspend: (on: boolean) => invoke<void>("pane_suspend", { on }),
+  guardShield: (on: boolean) => invoke<void>("guard_shield", { on }),
+  vaultState: () => invoke<VaultState>("vault_state"),
+  vaultCreate: (password: string) => invoke<string[]>("vault_create", { password }),
+  vaultUnlock: (secret: string) => invoke<VaultState>("vault_unlock", { secret }),
+  vaultLock: () => invoke<void>("vault_lock"),
+  vaultPassword: (old: string, next: string) => invoke<void>("vault_password", { old, new: next }),
+  vaultCodes: (password: string) => invoke<string[]>("vault_codes", { password }),
+  touch: () => invoke<void>("touch"),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   readClipboard: () => invoke<string>("read_clipboard"),
