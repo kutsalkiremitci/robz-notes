@@ -38,6 +38,11 @@
   from streams and screenshots.
 </p>
 
+<p align="center">
+  <a href="https://kutsalkiremitci.github.io/robz-notes/en/"><img src="docs/demo-en.gif" alt="A line slides across the screen. On its left are the open notes, on its right the stream shows only the game. When only one page is hidden, the stream shows the window but not that page." width="880"></a><br>
+  <sub>Illustration made with the app's own interface and sample notes. Try it yourself on the <a href="https://kutsalkiremitci.github.io/robz-notes/en/">website</a>.</sub>
+</p>
+
 ```diff
 - Open Notepad on stream and show everyone your password
 - Drag the window to another screen, switch scenes, switch back
@@ -55,6 +60,7 @@
 - [Security and privacy](#security-and-privacy)
 - [Development](#development)
 - [Support and contributing](#support-and-contributing)
+- [Other Robz apps](#other-robz-apps)
 
 ## What it does
 
@@ -231,6 +237,7 @@ npm run build && npm install --no-save playwright-core
 node scripts/screenshots.mjs           # docs/screenshots, with sample notes
 node scripts/render-banners.mjs        # banner, promo images, link previews
 node site/build.mjs                    # site/dist
+node scripts/render-demo.mjs           # the animation above, needs ffmpeg and site/dist
 ```
 
 To run the end-to-end tests (Linux, needs `WebKitWebDriver`):
@@ -258,9 +265,19 @@ notes in [`CHANGELOG.md`](CHANGELOG.md) and push a `vX.Y.Z` tag.
 ## Support and contributing
 
 - **Stuck?** There is free help on [Discord](https://discord.gg/UyyEn7SHm4).
-- **Found a bug or have an idea?** [Open an issue](https://github.com/kutsalkiremitci/robz-notes/issues).
-- **Other Robz apps** are in [Robz Hub](https://github.com/kutsalkiremitci/robz-hub).
+- **Found a bug or have an idea?** [Open an issue](https://github.com/kutsalkiremitci/robz-notes/issues/new/choose).
+- **Found a security problem?** Report it privately, as described in [SECURITY.md](SECURITY.md).
+- **Want to write code?** Start with [CONTRIBUTING.md](CONTRIBUTING.md). Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 - **If you like it,** a ⭐ helps more people find the project.
+
+## Other Robz apps
+
+| App | What it does |
+| --- | --- |
+| [Robz Hub](https://github.com/kutsalkiremitci/robz-hub) | Installs, updates and launches the Robz apps from one place |
+| [Robz Play](https://github.com/kutsalkiremitci/robz-play) | Plays your PS5 or PS4 on your PC and generates frames in between, from 30 to 60 FPS |
+| [Robz Vision](https://github.com/kutsalkiremitci/robz-vision) | Reads English game subtitles from the screen and translates them into Turkish |
+| [Robz DPI](https://github.com/kutsalkiremitci/robz-dpi) | A tool for understanding and testing deep packet inspection |
 
 ## License
 
