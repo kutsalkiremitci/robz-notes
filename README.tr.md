@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/kutsalkiremitci/robz-notes?style=flat-square&amp;label=lisans&amp;labelColor=000000&amp;color=3a3a3a" alt="Lisans: MIT"></a>
   <br>
   <img src="https://img.shields.io/badge/Rust-Tauri%202-5a5a5a?style=flat-square&amp;logo=rust&amp;logoColor=white&amp;labelColor=000000" alt="Rust, Tauri 2">
-  <img src="https://img.shields.io/badge/kurulum-~3%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~3 MB">
+  <img src="https://img.shields.io/badge/kurulum-~5%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~5 MB">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Windows 10, 11">
   <img src="https://img.shields.io/badge/Linux-deb%20%7C%20rpm%20%7C%20AppImage-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Linux: deb, rpm, AppImage">
   <img src="https://img.shields.io/badge/macOS-dmg-3a3a3a?style=flat-square&amp;labelColor=000000" alt="macOS: dmg">
@@ -103,7 +103,7 @@
     <td valign="top"><b>Paylaş</b><br>
       Sayfayı <code>.robznote</code> dosyası olarak kaydet. Arkadaşın açınca resimleriyle kendi notlarına eklenir.</td>
     <td valign="top"><b>Küçük ve hızlı</b><br>
-      Kurulum dosyası yaklaşık <b>3 MB</b>. 10.000 sayfada arama test bilgisayarında 30 milisaniyenin altında sürdü.</td>
+      Kurulum dosyası yaklaşık <b>5 MB</b>. 10.000 sayfada arama test bilgisayarında 30 milisaniyenin altında sürdü.</td>
     <td valign="top"><b>Yerel</b><br>
       Hesap, reklam ve kullanım istatistiği yok. Notların internete gönderilmez.</td>
   </tr>
@@ -111,7 +111,7 @@
 
 ## 3 adımda başla
 
-1. **İndir:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (yaklaşık 3 MB).
+1. **İndir:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (yaklaşık 5 MB).
 2. **Kur:** dosyayı çalıştır. Yönetici izni istemez. Windows **"Windows kişisel bilgisayarınızı korudu"** uyarısı
    gösterirse **Ek bilgi** › **Yine de çalıştır**'a bas; dosya henüz dijital olarak imzalı değil.
 3. **Dene:** uygulama açıkken <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> ile ekran alıntısı al. Pencere alıntıda yoksa

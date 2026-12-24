@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/kutsalkiremitci/robz-notes?style=flat-square&amp;label=license&amp;labelColor=000000&amp;color=3a3a3a" alt="License: MIT"></a>
   <br>
   <img src="https://img.shields.io/badge/Rust-Tauri%202-5a5a5a?style=flat-square&amp;logo=rust&amp;logoColor=white&amp;labelColor=000000" alt="Rust, Tauri 2">
-  <img src="https://img.shields.io/badge/installer-~3%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~3 MB">
+  <img src="https://img.shields.io/badge/installer-~5%20MB-5a5a5a?style=flat-square&amp;labelColor=000000" alt="~5 MB">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Windows 10, 11">
   <img src="https://img.shields.io/badge/Linux-deb%20%7C%20rpm%20%7C%20AppImage-3a3a3a?style=flat-square&amp;labelColor=000000" alt="Linux: deb, rpm, AppImage">
   <img src="https://img.shields.io/badge/macOS-dmg-3a3a3a?style=flat-square&amp;labelColor=000000" alt="macOS: dmg">
@@ -103,7 +103,7 @@
     <td valign="top"><b>Share</b><br>
       Save a page as a <code>.robznote</code> file. A friend opens it and it joins their own notes, images included.</td>
     <td valign="top"><b>Small and fast</b><br>
-      The installer is about <b>3 MB</b>. Searching 10,000 pages took under 30 milliseconds on the test machine.</td>
+      The installer is about <b>5 MB</b>. Searching 10,000 pages took under 30 milliseconds on the test machine.</td>
     <td valign="top"><b>Local</b><br>
       No account, ads or usage statistics. Your notes are not sent to the internet.</td>
   </tr>
@@ -111,7 +111,7 @@
 
 ## Get started in 3 steps
 
-1. **Download:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (about 3 MB).
+1. **Download:** [RobzNotes-Setup.exe](https://github.com/kutsalkiremitci/robz-notes/releases/latest/download/RobzNotes-Setup.exe) (about 5 MB).
 2. **Install:** run the file. It needs no administrator rights. If Windows shows **"Windows protected your PC"**, choose
    **More info** › **Run anyway**; the file is not digitally signed yet.
 3. **Check it:** with the app open, take a snip with <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. If the window is
