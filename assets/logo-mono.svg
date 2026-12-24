@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 100 392 344" width="392" height="344">
+  <!-- Tek renk, zeminsiz: currentColor. Tepsi ve baskı için. -->
+  <g transform="translate(22 0) skewX(-9)" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"><path d="M132 330V142h58a50 50 0 0 1 0 100h-58m52 0 54 88"/><path d="M298 330V142l96 188V142"/></g>
+  <rect x="106" y="382" width="300" height="46" rx="14" fill="currentColor"/>
+</svg>
